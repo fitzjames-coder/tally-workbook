@@ -1,6 +1,7 @@
 import { supabase } from './supabaseClient'
 import { storedUserId } from './session'
 import { withTimeout } from './withTimeout'
+import { heardFromServer, wakeConnection, wakeIfQuiet } from './connection'
 import { SAMPLE_KIT } from './sampleKit'
 
 // Workbook's own tables only. Each row belongs to the account that made
@@ -79,6 +80,7 @@ async function once(makeQuery) {
     throw err
   }
   const { data, error, status } = answer
+  if (status !== 0) heardFromServer() // any answer, even a refusal, shows the connection works
   if (error) {
     const err = new Error(error.message || 'Database error')
     err.code = error.code
@@ -92,12 +94,15 @@ async function once(makeQuery) {
 const read = once
 
 // Writes: the library never sends a write twice, so it is done here.
-// On a phone the first call after the app has been in the background often
-// reaches the server while its answer gets lost on the way back. Every
-// write below names its row, so sending it a second time changes nothing;
-// it is therefore simply sent again before anything is reported as failed.
+// Seen on a real phone: a write reaches the server while its answer gets
+// lost on the way back (see connection.js). Every write below names its
+// row, so sending it a second time changes nothing. A write therefore
+// (1) waits for a harmless read to come back first when the connection has
+// been quiet, and (2) is sent again, after another such read, when no
+// answer came back, before anything is reported as failed.
 const WRITE_AGAIN_AFTER_MS = [600, 1500]
 async function write(makeQuery) {
+  await wakeIfQuiet()
   for (let tries = 0; ; tries++) {
     try {
       return await once(makeQuery)
@@ -105,6 +110,7 @@ async function write(makeQuery) {
       const noAnswer = err?.name === 'TimeoutError' || err?.status === 0
       if (!noAnswer || !navigator.onLine || tries >= WRITE_AGAIN_AFTER_MS.length) throw err
       await new Promise(resolve => setTimeout(resolve, WRITE_AGAIN_AFTER_MS[tries]))
+      if (!(await wakeConnection())) throw err // the server cannot be reached at all
     }
   }
 }

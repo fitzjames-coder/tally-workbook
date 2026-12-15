@@ -40,7 +40,10 @@ export default function LoginScreen() {
     <div className="login-wrap">
       <LangStrip />
       <main className="login-page">
-        <h1 className="login-page__mark"><span>TALLY</span>Workbook</h1>
+        <h1 className="login-page__mark">
+          <img src="/tally-logo.png" alt="TALLY" width="1200" height="175" />
+          <span>Workbook</span>
+        </h1>
         <form className="login-card" onSubmit={handleSubmit}>
           <label htmlFor="login-email">{t('email')}</label>
           <input id="login-email" className="login-card__field" type="email" autoComplete="username"

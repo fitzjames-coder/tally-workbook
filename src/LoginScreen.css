@@ -21,19 +21,25 @@
 }
 /* Under the language strip, the strip has already cleared the status bar. */
 .login-wrap .login-page { min-height: 0; padding-top: 34px; }
+/* The TALLY logo, with the app's name set under its right end the way
+   LOGBOOK sits under it in TALLY Logbook. */
 .login-page__mark {
+  width: min(92%, 380px);
   margin: 0 0 6px;
-  color: var(--cream);
-  font-size: 2rem;
-  font-weight: 800;
-  line-height: 1.1;
-  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
 }
+.login-page__mark img { display: block; width: 100%; height: auto; }
 .login-page__mark span {
-  display: block;
-  font-size: 0.78rem;
-  font-weight: 600;
-  letter-spacing: 0.18em;
+  margin-top: 2px;
+  color: var(--amber);
+  font-size: 1.15rem;
+  font-weight: 800;
+  font-style: italic;
+  letter-spacing: 0.14em;
+  line-height: 1.1;
+  text-transform: uppercase;
 }
 .login-card {
   width: 100%;

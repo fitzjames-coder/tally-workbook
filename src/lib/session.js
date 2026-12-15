@@ -18,6 +18,11 @@ export function storedEmail() {
   return readStoredLogin()?.user?.email || ''
 }
 
+// The id of the account whose login is saved here; '' when there is none.
+export function storedUserId() {
+  return readStoredLogin()?.user?.id || ''
+}
+
 export function clearStoredLogin() {
   try { if (AUTH_STORAGE_KEY) localStorage.removeItem(AUTH_STORAGE_KEY) } catch { /* storage blocked */ }
 }

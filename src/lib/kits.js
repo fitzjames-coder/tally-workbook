@@ -66,11 +66,10 @@ export function rememberKits(kits) {
   saveCache(kits)
 }
 
-// One database call with a deadline. The library answers with { error }
-// rather than throwing; status 0 means the request never reached the
-// server. A call that runs out of time is cancelled where it still can be,
-// so a change already reported as failed is not left to land later.
-async function run(makeQuery) {
+// One try at a database call, with a deadline. The library answers with
+// { error } rather than throwing; status 0 means no answer came back from
+// the server. A try that runs out of time is cancelled where it still can be.
+async function once(makeQuery) {
   const stop = new AbortController()
   let answer
   try {
@@ -89,13 +88,34 @@ async function run(makeQuery) {
   return data
 }
 
+// Reads: the library itself sends a read again when no answer comes back.
+const read = once
+
+// Writes: the library never sends a write twice, so it is done here.
+// On a phone the first call after the app has been in the background often
+// reaches the server while its answer gets lost on the way back. Every
+// write below names its row, so sending it a second time changes nothing;
+// it is therefore simply sent again before anything is reported as failed.
+const WRITE_AGAIN_AFTER_MS = [600, 1500]
+async function write(makeQuery) {
+  for (let tries = 0; ; tries++) {
+    try {
+      return await once(makeQuery)
+    } catch (err) {
+      const noAnswer = err?.name === 'TimeoutError' || err?.status === 0
+      if (!noAnswer || !navigator.onLine || tries >= WRITE_AGAIN_AFTER_MS.length) throw err
+      await new Promise(resolve => setTimeout(resolve, WRITE_AGAIN_AFTER_MS[tries]))
+    }
+  }
+}
+
 // The server hands out at most 1000 rows per request, so ticks and notes
 // are read page by page; a short page is the last one.
 const PAGE = 1000
 async function allRows(table, columns, order) {
   const rows = []
   for (let from = 0; ; from += PAGE) {
-    const page = await run(signal => {
+    const page = await read(signal => {
       let query = supabase.from(table).select(columns)
       for (const column of order) query = query.order(column)
       return query.range(from, from + PAGE - 1).abortSignal(signal)
@@ -125,7 +145,7 @@ export async function loadKits() {
   }
   try {
     const [kits, ticks, notes] = await Promise.all([
-      run(signal => supabase.from('workbook_kits').select(KIT_COLUMNS).order('updated_at', { ascending: false }).abortSignal(signal)),
+      read(signal => supabase.from('workbook_kits').select(KIT_COLUMNS).order('updated_at', { ascending: false }).abortSignal(signal)),
       allRows('workbook_ticks', 'kit_id,step_key', ['kit_id', 'step_key']),
       allRows('workbook_notes', 'kit_id,phase_key,body', ['kit_id', 'phase_key']),
     ])
@@ -150,8 +170,20 @@ export async function loadKits() {
   }
 }
 
+// The kit's id is made here, not by the database, so that sending the
+// same request twice can never make two kits.
 export async function addSampleKit() {
-  const row = await run(signal => supabase.from('workbook_kits').insert(SAMPLE_KIT).select(KIT_COLUMNS).abortSignal(signal).single())
+  const id = crypto.randomUUID()
+  await write(signal => supabase.from('workbook_kits')
+    .upsert({ id, ...SAMPLE_KIT }, { onConflict: 'id', ignoreDuplicates: true })
+    .abortSignal(signal))
+  let row
+  try {
+    row = await read(signal => supabase.from('workbook_kits').select(KIT_COLUMNS).eq('id', id).abortSignal(signal).single())
+  } catch {
+    // It is saved; only the read-back failed. Show it as sent.
+    row = { id, ...SAMPLE_KIT, list: 'active', updated_at: new Date().toISOString() }
+  }
   return { ...row, ticks: [], notes: {} }
 }
 
@@ -159,13 +191,13 @@ export async function addSampleKit() {
 // "updated" date is left alone. Fails if the kit is no longer there.
 export async function moveKit(id, list) {
   if (!LISTS.includes(list)) throw new Error('Unknown list: ' + list)
-  await run(signal => supabase.from('workbook_kits').update({ list }).eq('id', id).select('id').abortSignal(signal).single())
+  await write(signal => supabase.from('workbook_kits').update({ list }).eq('id', id).select('id').abortSignal(signal).single())
 }
 
 // The database removes the kit's ticks and notes with it. A kit that is
 // already gone counts as deleted.
 export async function deleteKit(id) {
-  await run(signal => supabase.from('workbook_kits').delete().eq('id', id).abortSignal(signal))
+  await write(signal => supabase.from('workbook_kits').delete().eq('id', id).abortSignal(signal))
 }
 
 // A tick is one row; removing the tick removes the row. Ticking a line
@@ -173,17 +205,17 @@ export async function deleteKit(id) {
 // touches the kit's "updated" date: that belongs to its instructions.
 export async function setTick(kitId, stepKey, on) {
   if (on) {
-    await run(signal => supabase.from('workbook_ticks')
+    await write(signal => supabase.from('workbook_ticks')
       .upsert({ kit_id: kitId, step_key: stepKey }, { onConflict: 'kit_id,step_key', ignoreDuplicates: true })
       .abortSignal(signal))
   } else {
-    await run(signal => supabase.from('workbook_ticks').delete().eq('kit_id', kitId).eq('step_key', stepKey).abortSignal(signal))
+    await write(signal => supabase.from('workbook_ticks').delete().eq('kit_id', kitId).eq('step_key', stepKey).abortSignal(signal))
   }
 }
 
 // One notes box per big step. The last save wins.
 export async function saveNote(kitId, phaseKey, body) {
-  await run(signal => supabase.from('workbook_notes')
+  await write(signal => supabase.from('workbook_notes')
     .upsert({ kit_id: kitId, phase_key: phaseKey, body, updated_at: new Date().toISOString() }, { onConflict: 'kit_id,phase_key' })
     .abortSignal(signal))
 }

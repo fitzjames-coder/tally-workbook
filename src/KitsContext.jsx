@@ -46,16 +46,21 @@ export function KitsProvider({ children }) {
     return () => { loadNo.current += 1 } // a load still on its way is dropped
   }, [load])
 
-  // While the saved copy is on screen, look again by itself as soon as the
-  // connection is back or the app returns to the front.
+  // While the saved copy is on screen, look again by itself: as soon as the
+  // connection is back or the app returns to the front, and every few
+  // seconds besides, because a phone does not always say when it is back.
   useEffect(() => {
     if (!saved) return undefined
     const again = () => { if (document.visibilityState === 'visible') load(true) }
     window.addEventListener('online', again)
     document.addEventListener('visibilitychange', again)
+    const soon = setTimeout(again, 3000)
+    const every = setInterval(again, 15000)
     return () => {
       window.removeEventListener('online', again)
       document.removeEventListener('visibilitychange', again)
+      clearTimeout(soon)
+      clearInterval(every)
     }
   }, [saved, load])
 

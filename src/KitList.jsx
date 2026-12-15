@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useLang } from './lib/i18n'
-import { LISTS, addSampleKit, deleteKit, loadKits, moveKit, progressOf, rememberKits } from './lib/kits'
+import { useKits } from './KitsContext'
+import { LISTS, progressOf } from './lib/kits'
 import { SAMPLE_SOURCE } from './lib/sampleKit'
 import { IconArchive, IconPin, IconRestore, IconTrash } from './components/Icons'
 
@@ -10,7 +11,7 @@ function sameDay(a, b) {
   return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate()
 }
 
-function KitCard({ kit, busy, onMove, onAskDelete }) {
+function KitCard({ kit, busy, onOpen, onMove, onAskDelete }) {
   const { lang, t } = useLang()
   const p = progressOf(kit)
   const status = p.finished ? t('allDone') : p.started ? t('stepOf', { n: p.current, m: p.phases }) : t('notStarted')
@@ -20,22 +21,26 @@ function KitCard({ kit, busy, onMove, onAskDelete }) {
     ? t('updatedToday')
     : t('updatedOn', { date: when.toLocaleDateString(lang === 'de' ? 'de-DE' : 'en-GB') })
   const meta = [status, source, updated].filter(Boolean).join(' · ')
+  const checks = t('checksDone', { n: p.done, m: p.total })
 
   return (
     <article className="kit">
-      <div className="kit__head">
-        <h2 className="kit__title">{kit.title}</h2>
-        <span className={'pill ' + (p.started ? 'pill--amber' : 'pill--grey')}>v{kit.kit_version}</span>
-      </div>
-      <p className="kit__meta">{meta}</p>
-      {p.total > 0 && (
-        <>
-          <div className="kit__bar" role="progressbar" aria-label={t('checksDone', { n: p.done, m: p.total })} aria-valuemin={0} aria-valuemax={p.total} aria-valuenow={p.done}>
-            <span style={{ width: Math.round((p.done / p.total) * 100) + '%' }} />
-          </div>
-          <p className="kit__checks">{t('checksDone', { n: p.done, m: p.total })}</p>
-        </>
-      )}
+      {/* The upper part of the card opens the kit. */}
+      <button type="button" className="kit__open" onClick={() => onOpen(kit)}>
+        <span className="kit__head">
+          <span className="kit__title">{kit.title}</span>
+          <span className={'pill ' + (p.started ? 'pill--amber' : 'pill--grey')}>v{kit.kit_version}</span>
+        </span>
+        <span className="kit__meta">{meta}</span>
+        {p.total > 0 && (
+          <>
+            <span className="kit__bar" aria-hidden="true">
+              <span style={{ width: Math.round((p.done / p.total) * 100) + '%' }} />
+            </span>
+            <span className="kit__checks">{checks}</span>
+          </>
+        )}
+      </button>
       <div className="kit__acts">
         {kit.list === 'active' && <button type="button" className="act" disabled={busy} onClick={() => onMove(kit, 'pinned')}><IconPin size={16} /> {t('pin')}</button>}
         {kit.list === 'pinned' && <button type="button" className="act" disabled={busy} onClick={() => onMove(kit, 'active')}><IconPin size={16} /> {t('unpin')}</button>}
@@ -47,53 +52,10 @@ function KitCard({ kit, busy, onMove, onAskDelete }) {
   )
 }
 
-export default function KitList({ showNew, onCloseNew }) {
+export default function KitList({ tab, onTab, onOpen, showNew, onCloseNew }) {
   const { t } = useLang()
-  const [kits, setKits] = useState([])
-  const [state, setState] = useState('loading') // loading | ready | error
-  const [saved, setSaved] = useState(false)     // true: list comes from this device, no connection
-  const [tab, setTab] = useState('active')
-  const [busyId, setBusyId] = useState(null)
-  const [notice, setNotice] = useState(null)    // a key of the strings table
+  const { kits, state, saved, busyId, notice, load, move, remove, addSample } = useKits()
   const [askDelete, setAskDelete] = useState(null)
-  const latest = useRef([])  // the list as it stands now, for work that finishes later
-  const loadNo = useRef(0)   // only the newest load may fill the list
-
-  const show = useCallback((next) => { latest.current = next; setKits(next) }, [])
-
-  // quiet: re-read without swapping the list for "Loading…", and keep what
-  // is on screen if the re-read fails. Never rejects.
-  const load = useCallback(async (quiet = false) => {
-    const mine = ++loadNo.current
-    if (!quiet) { setState('loading'); setNotice(null) }
-    try {
-      const { kits: list, saved: fromDevice } = await loadKits()
-      if (loadNo.current !== mine) return
-      show(list)
-      setSaved(fromDevice)
-      setState('ready')
-    } catch {
-      if (loadNo.current === mine && !quiet) setState('error')
-    }
-  }, [show])
-
-  useEffect(() => {
-    load()
-    return () => { loadNo.current += 1 } // a load still on its way is dropped
-  }, [load])
-
-  // While the saved copy is on screen, look again by itself as soon as the
-  // connection is back or the app returns to the front.
-  useEffect(() => {
-    if (!saved) return undefined
-    const again = () => { if (document.visibilityState === 'visible') load(true) }
-    window.addEventListener('online', again)
-    document.addEventListener('visibilitychange', again)
-    return () => {
-      window.removeEventListener('online', again)
-      document.removeEventListener('visibilitychange', again)
-    }
-  }, [saved, load])
 
   // Escape closes whichever check or sheet is open, the same as Cancel.
   const sheetOpen = showNew || askDelete !== null
@@ -104,37 +66,15 @@ export default function KitList({ showNew, onCloseNew }) {
     return () => window.removeEventListener('keydown', onKey)
   }, [sheetOpen, onCloseNew])
 
-  // One change at a time: every action is switched off until this settles.
-  async function act(id, work, change) {
-    setNotice(null)
-    setBusyId(id)
-    try {
-      const result = await work()
-      const next = change(latest.current, result)
-      show(next)
-      rememberKits(next)
-      return true
-    } catch {
-      setNotice('errSave')
-      await load(true) // show what the server really holds
-      return false
-    } finally {
-      setBusyId(null)
-    }
-  }
-
-  const move = (kit, list) =>
-    act(kit.id, () => moveKit(kit.id, list), (all) => all.map(k => (k.id === kit.id ? { ...k, list } : k)))
-
-  async function confirmDelete() {
+  function confirmDelete() {
     const kit = askDelete
     setAskDelete(null)
-    await act(kit.id, () => deleteKit(kit.id), (all) => all.filter(k => k.id !== kit.id))
+    remove(kit)
   }
 
-  async function addSample() {
-    const ok = await act('new', () => addSampleKit(), (all, row) => [row, ...all])
-    if (ok) setTab('active')
+  async function onAddSample() {
+    const ok = await addSample()
+    if (ok) onTab('active')
     onCloseNew()
   }
 
@@ -151,7 +91,7 @@ export default function KitList({ showNew, onCloseNew }) {
       <div className="tabs">
         {LISTS.map(list => (
           <button key={list} type="button" aria-pressed={tab === list}
-            className={'tab' + (tab === list ? ' is-on' : '')} onClick={() => setTab(list)}>
+            className={'tab' + (tab === list ? ' is-on' : '')} onClick={() => onTab(list)}>
             {t(TAB_LABEL[list])} {count(list)}
           </button>
         ))}
@@ -172,7 +112,7 @@ export default function KitList({ showNew, onCloseNew }) {
       )}
       {state === 'ready' && kits.length > 0 && shown.length === 0 && <p className="hint">{t('listEmpty')}</p>}
       {state === 'ready' && shown.map(kit => (
-        <KitCard key={kit.id} kit={kit} busy={locked} onMove={move} onAskDelete={setAskDelete} />
+        <KitCard key={kit.id} kit={kit} busy={locked} onOpen={onOpen} onMove={move} onAskDelete={setAskDelete} />
       ))}
 
       {askDelete && (
@@ -195,7 +135,7 @@ export default function KitList({ showNew, onCloseNew }) {
             <p className="sheet__body">{haveSample ? t('sampleHave') : t('sampleBody')}</p>
             <div className="sheet__row">
               <button type="button" className="btn btn--cream" autoFocus onClick={onCloseNew}>{haveSample ? t('close') : t('cancel')}</button>
-              {!haveSample && <button type="button" className="btn btn--amber" disabled={locked || state !== 'ready'} onClick={addSample}>{t('sampleAdd')}</button>}
+              {!haveSample && <button type="button" className="btn btn--amber" disabled={locked || state !== 'ready'} onClick={onAddSample}>{t('sampleAdd')}</button>}
             </div>
           </div>
         </div>

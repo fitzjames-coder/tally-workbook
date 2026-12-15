@@ -9,12 +9,13 @@ import { SAMPLE_KIT } from './sampleKit'
 
 const DATA_TIMEOUT_MS = 8000
 const CACHE_KEY = 'workbook-kits-cache'
+const DRAFTS_KEY = 'workbook-note-drafts'
 const KIT_COLUMNS = 'id,title,kit_version,source,language,list,content,updated_at'
 
 export const LISTS = ['active', 'pinned', 'archived']
 
-// Every tickable line of a kit, phase by phase: its steps, then its checkpoint.
-function phaseKeys(phase) {
+// Every tickable line of a big step: its lettered steps, then its checkpoint.
+export function phaseKeys(phase) {
   const keys = (phase.steps || []).map(s => s.key)
   if (phase.checkpoint) keys.push(phase.checkpoint.key)
   return keys
@@ -26,7 +27,7 @@ export function progressOf(kit) {
   const ticked = new Set(kit.ticks || [])
   let total = 0
   let done = 0
-  let current = 0 // 1-based number of the first phase with an open line
+  let current = 0 // 1-based number of the first big step with an open line
   phases.forEach((phase, i) => {
     const keys = phaseKeys(phase)
     const open = keys.filter(k => !ticked.has(k)).length
@@ -38,9 +39,15 @@ export function progressOf(kit) {
 }
 
 // The copy saved on this device carries the id of the account it belongs
-// to and is only ever handed back to that account.
+// to and is only ever handed back to that account. It holds the kits with
+// their ticks and notes.
 function saveCache(kits) {
-  try { localStorage.setItem(CACHE_KEY, JSON.stringify({ owner: storedUserId(), kits })) } catch { /* storage full or blocked */ }
+  try {
+    localStorage.setItem(CACHE_KEY, JSON.stringify({ owner: storedUserId(), kits }))
+  } catch {
+    // Storage full or blocked: better no saved copy than an out-of-date one.
+    try { localStorage.removeItem(CACHE_KEY) } catch { /* storage blocked */ }
+  }
 }
 function readCache() {
   try {
@@ -50,7 +57,10 @@ function readCache() {
   } catch { return null }
 }
 export function clearKitCache() {
-  try { localStorage.removeItem(CACHE_KEY) } catch { /* storage blocked */ }
+  try {
+    localStorage.removeItem(CACHE_KEY)
+    localStorage.removeItem(DRAFTS_KEY)
+  } catch { /* storage blocked */ }
 }
 export function rememberKits(kits) {
   saveCache(kits)
@@ -79,14 +89,17 @@ async function run(makeQuery) {
   return data
 }
 
-// The server hands out at most 1000 rows per request, so ticks are read
-// page by page; a short page is the last one.
+// The server hands out at most 1000 rows per request, so ticks and notes
+// are read page by page; a short page is the last one.
 const PAGE = 1000
-async function allTicks() {
+async function allRows(table, columns, order) {
   const rows = []
   for (let from = 0; ; from += PAGE) {
-    const page = await run(signal => supabase.from('workbook_ticks').select('kit_id,step_key')
-      .order('kit_id').order('step_key').range(from, from + PAGE - 1).abortSignal(signal))
+    const page = await run(signal => {
+      let query = supabase.from(table).select(columns)
+      for (const column of order) query = query.order(column)
+      return query.range(from, from + PAGE - 1).abortSignal(signal)
+    })
     rows.push(...page)
     if (page.length < PAGE) return rows
   }
@@ -94,12 +107,13 @@ async function allTicks() {
 
 // True when the server could not be reached at all, as opposed to the
 // server answering with a refusal.
-function unreachable(err) {
+export function isUnreachable(err) {
   return err?.name === 'TimeoutError' || err?.status === 0 || !navigator.onLine
 }
 
 /**
- * The account's kits, newest change first, each with its ticked keys.
+ * The account's kits, newest change first, each with its ticked keys and
+ * its notes ({ bigStepKey: text }).
  * Settles with { kits, saved }: saved is true when the server could not
  * be reached and the list comes from this device instead.
  * Rejects when the server refused, or when there is no saved list either.
@@ -110,20 +124,27 @@ export async function loadKits() {
     if (cached) return { kits: cached, saved: true }
   }
   try {
-    const [kits, ticks] = await Promise.all([
+    const [kits, ticks, notes] = await Promise.all([
       run(signal => supabase.from('workbook_kits').select(KIT_COLUMNS).order('updated_at', { ascending: false }).abortSignal(signal)),
-      allTicks(),
+      allRows('workbook_ticks', 'kit_id,step_key', ['kit_id', 'step_key']),
+      allRows('workbook_notes', 'kit_id,phase_key,body', ['kit_id', 'phase_key']),
     ])
-    const byKit = new Map()
+    const ticksOf = new Map()
     for (const t of ticks) {
-      if (!byKit.has(t.kit_id)) byKit.set(t.kit_id, [])
-      byKit.get(t.kit_id).push(t.step_key)
+      if (!ticksOf.has(t.kit_id)) ticksOf.set(t.kit_id, [])
+      ticksOf.get(t.kit_id).push(t.step_key)
     }
-    const full = kits.map(k => ({ ...k, ticks: byKit.get(k.id) || [] }))
+    const notesOf = new Map()
+    for (const n of notes) {
+      if (!notesOf.has(n.kit_id)) notesOf.set(n.kit_id, {})
+      notesOf.get(n.kit_id)[n.phase_key] = n.body
+    }
+    const full = kits.map(k => ({ ...k, ticks: ticksOf.get(k.id) || [], notes: notesOf.get(k.id) || {} }))
     saveCache(full)
+    pruneNoteDrafts(full)
     return { kits: full, saved: false }
   } catch (err) {
-    const cached = unreachable(err) ? readCache() : null
+    const cached = isUnreachable(err) ? readCache() : null
     if (cached) return { kits: cached, saved: true }
     throw err
   }
@@ -131,7 +152,7 @@ export async function loadKits() {
 
 export async function addSampleKit() {
   const row = await run(signal => supabase.from('workbook_kits').insert(SAMPLE_KIT).select(KIT_COLUMNS).abortSignal(signal).single())
-  return { ...row, ticks: [] }
+  return { ...row, ticks: [], notes: {} }
 }
 
 // Moving a kit between lists is not a change to its instructions, so its
@@ -145,4 +166,68 @@ export async function moveKit(id, list) {
 // already gone counts as deleted.
 export async function deleteKit(id) {
   await run(signal => supabase.from('workbook_kits').delete().eq('id', id).abortSignal(signal))
+}
+
+// A tick is one row; removing the tick removes the row. Ticking a line
+// that is already ticked (from another device) is not an error. Neither
+// touches the kit's "updated" date: that belongs to its instructions.
+export async function setTick(kitId, stepKey, on) {
+  if (on) {
+    await run(signal => supabase.from('workbook_ticks')
+      .upsert({ kit_id: kitId, step_key: stepKey }, { onConflict: 'kit_id,step_key', ignoreDuplicates: true })
+      .abortSignal(signal))
+  } else {
+    await run(signal => supabase.from('workbook_ticks').delete().eq('kit_id', kitId).eq('step_key', stepKey).abortSignal(signal))
+  }
+}
+
+// One notes box per big step. The last save wins.
+export async function saveNote(kitId, phaseKey, body) {
+  await run(signal => supabase.from('workbook_notes')
+    .upsert({ kit_id: kitId, phase_key: phaseKey, body, updated_at: new Date().toISOString() }, { onConflict: 'kit_id,phase_key' })
+    .abortSignal(signal))
+}
+
+
+// Note text that has been typed but has not reached the server yet is
+// kept on this device, so closing the kit or the app before it is saved
+// does not lose it. Like the saved copy, it belongs to one account.
+function readDrafts() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(DRAFTS_KEY) || 'null')
+    const owner = storedUserId()
+    return saved && owner && saved.owner === owner && saved.texts ? saved.texts : {}
+  } catch { return {} }
+}
+function writeDrafts(texts) {
+  try {
+    if (Object.keys(texts).length === 0) localStorage.removeItem(DRAFTS_KEY)
+    else localStorage.setItem(DRAFTS_KEY, JSON.stringify({ owner: storedUserId(), texts }))
+  } catch { /* storage full or blocked */ }
+}
+// The unsent text for one notes box, or null when there is none.
+export function noteDraft(kitId, phaseKey) {
+  const text = readDrafts()[kitId + '|' + phaseKey]
+  return typeof text === 'string' ? text : null
+}
+export function keepNoteDraft(kitId, phaseKey, text) {
+  const texts = readDrafts()
+  texts[kitId + '|' + phaseKey] = text
+  writeDrafts(texts)
+}
+// Forgets the draft once exactly this text has been saved; newer typing stays.
+export function dropNoteDraft(kitId, phaseKey, text) {
+  const texts = readDrafts()
+  if (texts[kitId + '|' + phaseKey] !== text) return
+  delete texts[kitId + '|' + phaseKey]
+  writeDrafts(texts)
+}
+// Unsent text for kits that no longer exist is thrown away.
+function pruneNoteDrafts(kits) {
+  const texts = readDrafts()
+  const ids = new Set(kits.map(k => k.id))
+  const stale = Object.keys(texts).filter(key => !ids.has(key.split('|')[0]))
+  if (stale.length === 0) return
+  for (const key of stale) delete texts[key]
+  writeDrafts(texts)
 }

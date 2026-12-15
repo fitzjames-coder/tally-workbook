@@ -1,6 +1,12 @@
-// The one built-in kit, so the lists can be tried before Import exists.
+// The one built-in kit, so the app can be tried before Import exists.
 // Build-phase data: safe to delete at any time.
-// The shape of `content` is provisional until the kit format is ruled.
+// The shape of `content` is provisional until the kit format is ruled:
+//   phases[]  the big steps, each with
+//     key, title, tool          tool = where the big step happens
+//     steps[] { key, text, cmd? }   cmd = { label, text }, the dark box
+//     checkpoint? { key, text }     the green band, tickable
+//     watch?  text                  the amber band
+//     stop?   text                  the red band
 
 export const SAMPLE_SOURCE = 'sample'
 
@@ -27,9 +33,11 @@ export const SAMPLE_KIT = {
         tool: 'Stove',
         steps: [
           { key: '2a', text: 'Bring the water to a rolling boil.' },
-          { key: '2b', text: 'Lower the eggs in with a spoon and start a timer: 7 minutes for soft, 10 for hard.' },
+          { key: '2b', text: 'Lower the eggs in with a spoon.' },
+          { key: '2c', text: 'Start a timer.', cmd: { label: 'Timer', text: 'Soft 7:00 · Hard 10:00' } },
         ],
         checkpoint: { key: 'cp2', text: 'The timer has run out.' },
+        watch: 'Boiling water. Lower the eggs slowly so nothing splashes.',
       },
       {
         key: '3',
@@ -40,6 +48,7 @@ export const SAMPLE_KIT = {
           { key: '3b', text: 'Crack the shell all round and peel.' },
         ],
         checkpoint: { key: 'cp3', text: 'The eggs are peeled.' },
+        stop: 'Turn the stove off before you carry on.',
       },
     ],
   },

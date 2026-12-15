@@ -13,10 +13,14 @@ No other packages are added without Fitz's okay.
 
 ## Settings
 
-Two settings, held in Vercel, never in this repo:
+Two public values, kept in `.env.production`:
 
-- `VITE_SUPABASE_URL` : the address of the shared database
+- `VITE_SUPABASE_URL` : the address of the database Workbook shares with Pantry+, Clean Home and disc golf
 - `VITE_SUPABASE_ANON_KEY` : that database's public key
+
+Both ship inside the app, so they are public by design. A value set in
+Vercel under the same name wins over this file. No secret key ever goes
+in this repo.
 
 ## Rules that bind this repo
 

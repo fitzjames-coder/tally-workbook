@@ -1,0 +1,94 @@
+/* Built like TALLY Logbook's LoginScreen.css, with the TALLY palette. */
+.login-wrap {
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  background: var(--navy);
+}
+.login-page {
+  flex: 1;
+  min-height: 100vh;
+  min-height: 100dvh;
+  background: var(--navy);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  /* Standing alone (loading, settings and crash messages) it must clear
+     the iPhone status bar itself. */
+  padding: calc(34px + env(safe-area-inset-top, 0px)) 22px calc(22px + env(safe-area-inset-bottom, 0px));
+}
+/* Under the language strip, the strip has already cleared the status bar. */
+.login-wrap .login-page { min-height: 0; padding-top: 34px; }
+.login-page__mark {
+  margin: 0 0 6px;
+  color: var(--cream);
+  font-size: 2rem;
+  font-weight: 800;
+  line-height: 1.1;
+  text-align: center;
+}
+.login-page__mark span {
+  display: block;
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.18em;
+}
+.login-card {
+  width: 100%;
+  max-width: 380px;
+  background: var(--cream);
+  color: var(--dark);
+  border: 2px solid var(--dark);
+  border-radius: 14px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  box-shadow: 3px 3px 0 var(--dark);
+}
+.login-card label {
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--deep);
+}
+.login-card__field {
+  border: 2px solid var(--dark);
+  border-radius: 9px;
+  padding: 10px 12px;
+  font-size: 16px;
+  font-family: inherit;
+  background: #fff;
+  color: var(--dark);
+  width: 100%;
+}
+.login-card__field:focus { outline: 3px solid var(--amber); outline-offset: 1px; }
+/* Dark text on white with a red edge: readable at small sizes, where
+   cream on red is not. */
+.login-card__error {
+  background: #fff;
+  color: var(--dark);
+  border: 2px solid var(--red);
+  border-left-width: 8px;
+  border-radius: 9px;
+  padding: 8px 10px;
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+.login-card__btn {
+  background: var(--amber);
+  color: var(--navy);
+  border: 2px solid var(--dark);
+  border-radius: 10px;
+  padding: 12px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  font-size: 0.95rem;
+  box-shadow: 2px 2px 0 var(--dark);
+  margin-top: 4px;
+}
+.login-card__btn:disabled { opacity: 0.6; }
+.login-page__foot { font-size: 0.78rem; color: var(--cream); margin: 0; text-align: center; }

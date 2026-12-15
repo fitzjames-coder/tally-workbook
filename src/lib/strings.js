@@ -1,0 +1,56 @@
+// Every word the app itself shows, in English and in standard German.
+// Kit text is not here: a kit stays in the language it arrived in.
+// Both languages must hold exactly the same keys.
+
+export const STRINGS = {
+  en: {
+    about: 'About',
+    back: 'Back',
+    email: 'Email',
+    password: 'Password',
+    logIn: 'LOG IN',
+    loggingIn: 'LOGGING IN…',
+    staysLoggedIn: 'Stays logged in on this device',
+    errOffline: 'You are offline. Connect to the internet to log in.',
+    errWrong: 'Email or password is wrong. Check both and try again.',
+    errNetwork: 'The server did not answer. Check your connection and try again.',
+    errConfig: 'This build is missing its database settings.',
+    errCrash: 'Something went wrong. Close the app and open it again.',
+    homeEmptyTitle: 'No kits yet',
+    homeEmptyBody: 'The kit list arrives in the next step.',
+    appVersion: 'App version',
+    signedInAs: 'Signed in as',
+    language: 'Language',
+    logOut: 'Log out',
+    lock: 'Lock',
+    lockTitle: 'Lock the app?',
+    lockBody: 'You will need your password to get back in.',
+    cancel: 'Cancel',
+  },
+  de: {
+    about: 'Info',
+    back: 'Zurück',
+    email: 'E-Mail',
+    password: 'Passwort',
+    logIn: 'ANMELDEN',
+    loggingIn: 'ANMELDUNG LÄUFT…',
+    staysLoggedIn: 'Bleibt auf diesem Gerät angemeldet',
+    errOffline: 'Du bist offline. Verbinde dich mit dem Internet, um dich anzumelden.',
+    errWrong: 'E-Mail oder Passwort ist falsch. Prüfe beides und versuche es erneut.',
+    errNetwork: 'Der Server antwortet nicht. Prüfe deine Verbindung und versuche es erneut.',
+    errConfig: 'Diesem Build fehlen die Datenbank-Einstellungen.',
+    errCrash: 'Etwas ist schiefgelaufen. Schließe die App und öffne sie erneut.',
+    homeEmptyTitle: 'Noch keine Kits',
+    homeEmptyBody: 'Die Kit-Liste kommt im nächsten Schritt.',
+    appVersion: 'App-Version',
+    signedInAs: 'Angemeldet als',
+    language: 'Sprache',
+    logOut: 'Abmelden',
+    lock: 'Sperren',
+    lockTitle: 'App sperren?',
+    lockBody: 'Zum Öffnen brauchst du wieder dein Passwort.',
+    cancel: 'Abbrechen',
+  },
+}
+
+export const LANGS = ['en', 'de']

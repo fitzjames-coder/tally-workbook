@@ -9,6 +9,8 @@ dist-ssr/
 .env
 .env.*
 !.env.example
+# The two public settings below ship inside the app anyway (see README).
+!.env.production
 
 # Editor / OS
 .DS_Store

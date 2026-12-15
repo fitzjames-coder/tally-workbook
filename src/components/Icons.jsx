@@ -20,3 +20,18 @@ export const IconBack = (p) => (
 export const IconLogout = (p) => (
   <Svg {...p}><path d="M14 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2v-2" /><line x1="9" y1="12" x2="21" y2="12" /><polyline points="18 9 21 12 18 15" /></Svg>
 )
+export const IconPlus = (p) => (
+  <Svg {...p}><line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" /></Svg>
+)
+export const IconPin = (p) => (
+  <Svg {...p}><path d="M9 4h6l-1 6 3 3H7l3-3z" /><line x1="12" y1="13" x2="12" y2="20" /></Svg>
+)
+export const IconArchive = (p) => (
+  <Svg {...p}><rect x="3" y="4" width="18" height="4" rx="1" /><path d="M5 8v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8" /><line x1="10" y1="12" x2="14" y2="12" /></Svg>
+)
+export const IconRestore = (p) => (
+  <Svg {...p}><path d="M4 12a8 8 0 1 0 3-6.2" /><polyline points="4 4 4 9 9 9" /></Svg>
+)
+export const IconTrash = (p) => (
+  <Svg {...p}><line x1="4" y1="7" x2="20" y2="7" /><path d="M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12" /><path d="M9 7V4h6v3" /></Svg>
+)

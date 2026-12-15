@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { withTimeout, ONLINE_TIMEOUT_MS } from './lib/withTimeout'
 import { supabase } from './lib/supabaseClient'
 import { clearStoredLogin, hasStoredLogin } from './lib/session'
+import { clearKitCache } from './lib/kits'
 import { useLang } from './lib/i18n'
 import LoginScreen from './LoginScreen'
 
@@ -35,7 +36,7 @@ export default function AuthGate({ children }) {
       .catch(() => { if (alive && !locked.current) setState(hasStoredLogin() ? 'in' : 'out') })
     const { data: sub } = supabase.auth.onAuthStateChange((event, session) => {
       if (session) { if (!locked.current) setState('in') }
-      else if (event === 'SIGNED_OUT') setState('out')
+      else if (event === 'SIGNED_OUT') { clearKitCache(); setState('out') }
     })
     return () => { alive = false; sub?.subscription?.unsubscribe() }
   }, [])
@@ -46,6 +47,7 @@ export default function AuthGate({ children }) {
   const logOut = useCallback(() => {
     locked.current = true
     clearStoredLogin()
+    clearKitCache() // the saved kit list belongs to the account that just left
     setState('out')
     Promise.resolve(supabase?.auth.signOut({ scope: 'local' }))
       .catch(() => {})

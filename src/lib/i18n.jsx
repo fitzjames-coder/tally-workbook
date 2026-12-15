@@ -28,7 +28,11 @@ export function LangProvider({ children }) {
   const value = useMemo(() => ({
     lang,
     setLang,
-    t: (key) => STRINGS[lang][key] ?? STRINGS.en[key] ?? key,
+    // t('stepOf', { n: 3, m: 6 }) fills the {n} and {m} marks.
+    t: (key, vars) => {
+      const text = STRINGS[lang][key] ?? STRINGS.en[key] ?? key
+      return vars ? text.replace(/\{(\w+)\}/g, (mark, name) => (name in vars ? String(vars[name]) : mark)) : text
+    },
   }), [lang, setLang])
 
   return <LangContext.Provider value={value}>{children}</LangContext.Provider>

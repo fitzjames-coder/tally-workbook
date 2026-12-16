@@ -7,7 +7,7 @@
 const MARKS = '`([^`]+)`|\\*\\*([^*]+)\\*\\*|\\[([^\\]]+)\\]\\((https?:\\/\\/[^\\s)]+)\\)'
 
 export default function Rich({ text }) {
-  if (!text) return null
+  if (typeof text !== 'string' || text === '') return null
   const marks = new RegExp(MARKS, 'g')
   const parts = []
   let last = 0

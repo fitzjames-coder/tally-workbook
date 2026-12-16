@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useLang } from './lib/i18n'
 import { useKits } from './KitsContext'
-import { countedKeys, dropNoteDraft, isUnreachable, keepNoteDraft, noteDraft, progressOf, saveNote } from './lib/kits'
+import { countedKeys, dropNoteDraft, isUnreachable, keepNoteDraft, listOf, noteDraft, progressOf, saveNote } from './lib/kits'
 import { SAMPLE_SOURCE } from './lib/sampleKit'
 import Rich from './lib/richText'
 import LangStrip from './components/LangStrip'
@@ -20,7 +20,9 @@ const isWebLink = (url) => /^https?:\/\//i.test(url || '')
 function PhaseNotes({ kit, phase, slot, label, off }) {
   const { t } = useLang()
   const { noteSaved, lostConnection, flag } = useKits()
-  const onServer = kit.notes?.[phase.key] || ''
+  // Looked up as the kit's own entry only, whatever the big step is called.
+  const kept = Object.prototype.hasOwnProperty.call(kit.notes || {}, phase.key) ? kit.notes[phase.key] : ''
+  const onServer = typeof kept === 'string' ? kept : ''
   // Text typed earlier that never reached the server comes back first.
   const [unsent] = useState(() => noteDraft(kit.id, phase.key))
   const [text, setText] = useState(unsent ?? onServer)
@@ -136,8 +138,8 @@ function KitHead({ kit }) {
     LANG_LABEL[kit.language] ? t(LANG_LABEL[kit.language]) : null,
     LEVEL_LABEL[c.level] ? t(LEVEL_LABEL[c.level]) : null,
   ].filter(Boolean).join(' · ')
-  const needs = c.needs || []
-  const notes = c.notes || []
+  const needs = listOf(c.needs)
+  const notes = listOf(c.notes)
   if (!facts && !c.summary && needs.length === 0 && notes.length === 0 && !c.watch && !c.stop) return null
   return (
     <section className="khead" aria-label={kit.title}>
@@ -194,8 +196,8 @@ function Phase({ kit, phase, slot, number, count, off }) {
           </p>
         )}
         {phase.intro && <p className="phase__intro"><Rich text={phase.intro} /></p>}
-        {(phase.steps || []).map(step => {
-          const boxes = step.boxes || (step.cmd ? [step.cmd] : []) // cmd: kits saved before the format was ruled
+        {listOf(phase.steps).map(step => {
+          const boxes = Array.isArray(step.boxes) ? step.boxes : step.cmd ? [step.cmd] : [] // cmd: kits saved before the format was ruled
           return (
             <div key={step.key} className="step">
               <label className="step__row">
@@ -213,11 +215,11 @@ function Phase({ kit, phase, slot, number, count, off }) {
         })}
         {phase.table && (
           <div className="ktable">
-            {phase.table.rows.map((row, r) => (
+            {listOf(phase.table.rows).map((row, r) => (
               <p key={r} className="ktable__row">
-                <b><Rich text={row[0]} /></b>
-                {row.slice(1).map((cell, c) => cell && (
-                  <span key={c}><i>{phase.table.head[c + 1]}:</i> <Rich text={cell} /></span>
+                <b><Rich text={listOf(row)[0]} /></b>
+                {listOf(row).slice(1).map((cell, c) => cell && (
+                  <span key={c}><i>{listOf(phase.table.head)[c + 1]}:</i> <Rich text={cell} /></span>
                 ))}
               </p>
             ))}
@@ -229,9 +231,9 @@ function Phase({ kit, phase, slot, number, count, off }) {
               onChange={() => toggleTick(kit.id, phase.checkpoint.key)} />
             <span>
               <b>{t('checkpoint', { n: name })}</b>{' '}<Rich text={phase.checkpoint.text} />
-              {(phase.checkpoint.items || []).length > 0 && (
+              {listOf(phase.checkpoint.items).length > 0 && (
                 <span className="band__items" role="list">
-                  {phase.checkpoint.items.map((item, i) => <span key={i} className="band__item" role="listitem"><Rich text={item} /></span>)}
+                  {listOf(phase.checkpoint.items).map((item, i) => <span key={i} className="band__item" role="listitem"><Rich text={item} /></span>)}
                 </span>
               )}
             </span>
@@ -250,8 +252,8 @@ function Phase({ kit, phase, slot, number, count, off }) {
 export default function KitView({ kit, onBack, onAbout }) {
   const { t } = useLang()
   const { saved, notice, load } = useKits()
-  const phases = kit.content?.phases || []
-  const links = (kit.content?.links || []).filter(l => isWebLink(l.url))
+  const phases = listOf(kit.content?.phases)
+  const links = listOf(kit.content?.links).filter(l => isWebLink(l?.url))
   // Big steps that count are numbered 1, 2, 3; "only if" ones get no number.
   const count = phases.filter(p => !p.only_if).length
   let counter = 0

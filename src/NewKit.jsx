@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useLang } from './lib/i18n'
 import { useKits } from './KitsContext'
 import { MAX_KIT_CHARS, readKit, rowFromKit } from './lib/kitFormat'
@@ -16,24 +16,48 @@ export default function NewKit({ onBack, onAbout, onDone }) {
   const { kits, state, saved, busyId, notice, addKit, clearNotice } = useKits()
   const [typing, setTyping] = useState(false) // the box for pasting by hand is open
   const [typed, setTyped] = useState('')
-  const [found, setFound] = useState(null)     // { kit, facts }: read and ready to import
+  const [found, setFound] = useState(null)     // { kit, facts, rowId }: read and ready to import
   const [problem, setProblem] = useState(null) // { error, vars }: why the text was turned down
   const filePicker = useRef(null)
+  const sent = useRef(null)     // the id of the row this screen last asked to add
+  const sampleId = useRef(null) // one id for the sample, however often it is asked for
 
   const locked = saved || busyId !== null || state !== 'ready' // nothing is added while offline or busy
   const haveSample = kits.some(k => k.source === SAMPLE_SOURCE)
 
-  function take(raw) {
+  // A kit that reached the server counts as added, even when the answer
+  // to the request was lost and the screen first said "not saved": as soon
+  // as it shows up in the list, this screen is done.
+  useEffect(() => {
+    if (sent.current && kits.some(k => k.id === sent.current)) {
+      sent.current = null
+      clearNotice()
+      onDone()
+    }
+  }, [kits, clearNotice, onDone])
+
+  // The kit names itself. Bringing in a newer version of a kit you already
+  // have belongs to kit versions, a later step.
+  const twinOf = (kit) => kits.find(k => typeof k.content?.id === 'string' && k.content.id.toLowerCase() === kit.id)
+
+  // byHand: the text came out of the clipboard, so when it cannot be read
+  // it is put into the box, where it can be looked at and replaced.
+  function take(raw, byHand = false) {
     clearNotice()
     const result = readKit(raw)
-    if (!result.ok) { setFound(null); setProblem(result); return }
-    // The kit names itself. Bringing in a newer version of a kit you
-    // already have belongs to kit versions, a later step.
-    const twin = kits.find(k => k.content?.id === result.kit.id)
+    if (!result.ok) {
+      setFound(null)
+      setProblem(result)
+      if (byHand) { setTyped(raw.length > MAX_KIT_CHARS ? '' : raw); setTyping(true) }
+      return
+    }
+    const twin = twinOf(result.kit)
     if (twin) { setFound(null); setProblem({ error: 'errKitHave', vars: { title: twin.title } }); return }
     setProblem(null)
     setTyping(false)
-    setFound(result)
+    // The row's id is made once, here: tapping Import again after a lost
+    // answer sends the same row again, never a second one.
+    setFound({ ...result, rowId: crypto.randomUUID() })
   }
 
   // Takes the kit straight from the clipboard where the phone allows it;
@@ -43,7 +67,7 @@ export default function NewKit({ onBack, onAbout, onDone }) {
     setFound(null)
     let clip = ''
     try { clip = await navigator.clipboard.readText() } catch { clip = '' }
-    if (clip.trim()) take(clip)
+    if (clip.trim()) take(clip, true)
     else setTyping(true)
   }
 
@@ -59,15 +83,18 @@ export default function NewKit({ onBack, onAbout, onDone }) {
     take(raw)
   }
 
-  async function onImport() {
+  function onImport() {
     if (!found) return
-    const ok = await addKit(rowFromKit(found.kit))
-    if (ok) onDone()
+    const twin = twinOf(found.kit) // the list may have changed since the kit was read
+    if (twin) { setFound(null); setProblem({ error: 'errKitHave', vars: { title: twin.title } }); return }
+    sent.current = found.rowId
+    addKit(rowFromKit(found.kit), found.rowId)
   }
 
-  async function onAddSample() {
-    const ok = await addKit(rowFromKit(SAMPLE_KIT))
-    if (ok) onDone()
+  function onAddSample() {
+    if (!sampleId.current) sampleId.current = crypto.randomUUID()
+    sent.current = sampleId.current
+    addKit(rowFromKit(SAMPLE_KIT), sampleId.current)
   }
 
   const facts = found && [

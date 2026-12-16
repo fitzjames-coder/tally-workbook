@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { useLang } from './lib/i18n'
 import { useAuth } from './AuthGate'
 import { useKits } from './KitsContext'
@@ -18,6 +18,8 @@ export default function App() {
   const [tab, setTab] = useState('active')
   const [askLock, setAskLock] = useState(false)
   const [showNew, setShowNew] = useState(false) // the New kit screen
+  const leaveNew = useCallback(() => { clearNotice(); setShowNew(false); window.scrollTo(0, 0) }, [clearNotice])
+  const doneNew = useCallback(() => { setShowNew(false); setTab('active'); window.scrollTo(0, 0) }, [])
 
   // Escape closes the lock check, the same as Cancel.
   useEffect(() => {
@@ -33,18 +35,23 @@ export default function App() {
     if (openId && !kit) setOpenId(null)
   }, [openId, kit])
 
+  // New kit stays in place underneath About, so a kit that was just read
+  // is still there on the way back.
+  if (showNew && !kit) {
+    return (
+      <>
+        {about && <About onBack={() => setAbout(false)} />}
+        <div hidden={about}>
+          <NewKit onAbout={() => setAbout(true)} onBack={leaveNew} onDone={doneNew} />
+        </div>
+      </>
+    )
+  }
+
   if (about) return <About onBack={() => setAbout(false)} />
 
   if (kit) {
     return <KitView kit={kit} onAbout={() => setAbout(true)} onBack={() => { clearNotice(); setOpenId(null); window.scrollTo(0, 0) }} />
-  }
-
-  if (showNew) {
-    return (
-      <NewKit onAbout={() => setAbout(true)}
-        onBack={() => { clearNotice(); setShowNew(false); window.scrollTo(0, 0) }}
-        onDone={() => { setShowNew(false); setTab('active'); window.scrollTo(0, 0) }} />
-    )
   }
 
   return (

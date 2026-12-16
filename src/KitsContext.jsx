@@ -87,9 +87,10 @@ export function KitsProvider({ children }) {
   const remove = useCallback((kit) =>
     act(kit.id, () => deleteKit(kit.id), (all) => all.filter(k => k.id !== kit.id)), [act])
 
-  // row: what insertKit takes. Used for the sample kit and for Import.
-  const addKit = useCallback((row) =>
-    act('new', () => insertKit(row), (all, saved) => [saved, ...all]), [act])
+  // row, id: what insertKit takes. Used for the sample kit and for Import.
+  // Asking again with the same id never shows or stores the kit twice.
+  const addKit = useCallback((row, id) =>
+    act('new', () => insertKit(row, id), (all, saved) => [saved, ...all.filter(k => k.id !== saved.id)]), [act])
 
   // A tick shows at once and is sent behind it. If it does not arrive it is
   // taken back and the screen says so.

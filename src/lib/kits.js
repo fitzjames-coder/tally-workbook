@@ -21,11 +21,19 @@ export { phaseKeys, countedKeys, progressOf, listOf, partsOf, groupName, sameGro
 // The copy saved on this device carries the id of the account it belongs
 // to and is only ever handed back to that account. It holds the kits with
 // their ticks and notes.
+// Pictures make kits large, and the phone keeps only about 5 MB for the
+// app. Past CACHE_MAX the copy leaves the pictures out: offline, the kit
+// still reads, its pictures show again once there is a connection.
+const CACHE_MAX = 1500000
+const withoutPictures = (kits) => kits.map(k => (k.content && typeof k.content === 'object' && k.content.pictures
+  ? { ...k, content: { ...k.content, pictures: undefined } } : k))
 function saveCache(kits) {
   const owner = storedUserId()
   if (!owner) return // locked meanwhile: keep nothing
   try {
-    localStorage.setItem(CACHE_KEY, JSON.stringify({ owner, kits }))
+    let text = JSON.stringify({ owner, kits })
+    if (text.length > CACHE_MAX) text = JSON.stringify({ owner, kits: withoutPictures(kits) })
+    localStorage.setItem(CACHE_KEY, text)
   } catch {
     // Storage full or blocked: better no saved copy than an out-of-date one.
     try { localStorage.removeItem(CACHE_KEY) } catch { /* storage blocked */ }
@@ -224,8 +232,15 @@ export async function renameGroupOnKits(from, to) {
 
 // The database removes the kit's ticks and notes with it. A kit that is
 // already gone counts as deleted.
+// Everything goes for good: the row with its pictures (they live inside it,
+// P5), its ticks and notes (the database removes those with it), and on
+// this phone any unsent note text for it (the saved list is rewritten
+// without it straight after).
 export async function deleteKit(id) {
   await write(signal => supabase.from('workbook_kits').delete().eq('id', id).abortSignal(signal))
+  const texts = readDrafts()
+  const mine = Object.keys(texts).filter(key => key.split('|')[0] === id)
+  if (mine.length) { for (const key of mine) delete texts[key]; writeDrafts(texts) }
 }
 
 // A tick is one row; removing the tick removes the row. Ticking a line
@@ -262,7 +277,12 @@ function readDrafts() {
 function writeDrafts(texts) {
   try {
     if (Object.keys(texts).length === 0) localStorage.removeItem(DRAFTS_KEY)
-    else localStorage.setItem(DRAFTS_KEY, JSON.stringify({ owner: storedUserId(), texts }))
+    else {
+      const text = JSON.stringify({ owner: storedUserId(), texts })
+      // Unsent note text matters more than the saved list: if the phone is
+      // full, the saved list makes room (it is written again on the next load).
+      try { localStorage.setItem(DRAFTS_KEY, text) } catch { localStorage.removeItem(CACHE_KEY); localStorage.setItem(DRAFTS_KEY, text) }
+    }
   } catch { /* storage full or blocked */ }
 }
 // The unsent text for one notes box, or null when there is none.

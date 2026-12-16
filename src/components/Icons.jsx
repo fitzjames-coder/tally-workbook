@@ -8,6 +8,9 @@ function Svg({ size = 18, children }) {
   )
 }
 
+export const IconClose = (p) => (
+  <Svg {...p}><line x1="6" y1="6" x2="18" y2="18" /><line x1="18" y1="6" x2="6" y2="18" /></Svg>
+)
 export const IconInfo = (p) => (
   <Svg {...p}><circle cx="12" cy="12" r="9" /><line x1="12" y1="11" x2="12" y2="16" /><line x1="12" y1="8" x2="12" y2="8.01" /></Svg>
 )

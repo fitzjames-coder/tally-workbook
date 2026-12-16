@@ -1,4 +1,5 @@
 import { groupName, progressOf } from './kitShape'
+import { DATA_IMAGE, SVG_START } from './pictures'
 import { SAMPLE_SOURCE } from './sampleKit'
 
 // Reads kit text, pasted or from a kit file, into a kit the app can keep.
@@ -8,7 +9,7 @@ import { SAMPLE_SOURCE } from './sampleKit'
 
 export const KIT_FORMAT = 'tally-kit'
 export const KIT_FORMAT_VERSION = 1
-// Until pictures are built and their storage is settled (brief P5).
+// A kit file, pictures included, is at most 1 MB: pictures live in the kit's own row (P5).
 export const MAX_KIT_CHARS = 1024 * 1024
 const LEVELS = ['simple', 'concise', 'detailed']
 
@@ -184,7 +185,7 @@ function readPhase(p, n, phases, lines) {
   return phase
 }
 
-// Pictures ride along untouched for now; they are shown from a later step.
+// Pictures ride inside the kit file and are kept in the kit's own row (P5).
 function readPictures(v) {
   const pictures = []
   if (!isObject(v)) return {}
@@ -192,8 +193,10 @@ function readPictures(v) {
     if (!isKey(name) || !isObject(pic)) continue
     const out = {}
     if (text(pic.alt)) out.alt = text(pic.alt)
-    if (text(pic.svg).startsWith('<svg')) out.svg = text(pic.svg)
-    else if (text(pic.data).startsWith('data:image/')) out.data = text(pic.data)
+    // A drawing may open with an XML line or a comment before <svg>. A
+    // picture must be a plain image type, sent as base64.
+    if (SVG_START.test(text(pic.svg))) out.svg = text(pic.svg)
+    else if (DATA_IMAGE.test(text(pic.data))) out.data = text(pic.data).replace(/\s+/g, '')
     if (out.svg || out.data) pictures.push([name, out])
   }
   return Object.fromEntries(pictures)

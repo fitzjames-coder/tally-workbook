@@ -4,7 +4,8 @@ import { useKits } from './KitsContext'
 import { GROUP_MAX } from './lib/kitShape'
 import { LISTS, groupName, progressOf, sameGroupAs } from './lib/kits'
 import { SAMPLE_SOURCE } from './lib/sampleKit'
-import { IconArchive, IconFolder, IconPin, IconPlus, IconRestore, IconSort, IconTrash } from './components/Icons'
+import { IconArchive, IconEdit, IconFolder, IconPin, IconPlus, IconRestore, IconSort, IconTrash } from './components/Icons'
+import { forgetGroup, rememberGroup, rememberedGroups, renameRememberedGroup } from './lib/groupMemory'
 
 const TAB_LABEL = { active: 'tabActive', pinned: 'tabPinned', archived: 'tabArchived' }
 
@@ -80,26 +81,49 @@ function KitCard({ kit, busy, onOpen, onMove, onGroup, onAskDelete }) {
 }
 
 // The "Move to a group" box: pick one of your groups, no group, or type a
-// new one (brief L24, Screen 8). A group with no kits left is gone by
-// itself, because a group is only the name its kits carry.
-function GroupSheet({ kit, names, onSave, onClose }) {
+// new one (brief L24, Screen 8). "Edit groups" renames or deletes a group
+// name (4g). Group names are kept on the phone too, so an empty group stays
+// on offer until you delete it.
+function GroupSheet({ kit, names, counts, locked, onSave, onRename, onDelete, onClose }) {
   const { t } = useLang()
+  const [mode, setMode] = useState('pick') // pick | edit
   const [pick, setPick] = useState(kit.group_name || '') // '' is no group; NEW is the box below
   const [typed, setTyped] = useState('')
   const [problem, setProblem] = useState(false)
+  const [editing, setEditing] = useState(null) // { name, kind: 'rename' | 'delete', text }
   useEffect(() => {
     const onKey = (e) => { if (e.key === 'Escape') onClose() }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [onClose])
 
-  function save(e) {
-    e?.preventDefault() // Return on the keyboard saves too
+  function save() {
     let group = pick === NEW ? groupName(typed) : (pick || null)
     if (pick === NEW && !group) { setProblem(true); return }
     group = sameGroupAs(group, names)
     if (group === (kit.group_name || null)) { onClose(); return }
     onSave(kit, group)
+  }
+
+  function rename() {
+    const to = groupName(editing.text)
+    if (!to) { setProblem(true); return }
+    // A new spelling of the same name is allowed; a name you already have elsewhere joins that group.
+    const final = sameGroupAs(to, names.filter(n => n !== editing.name))
+    if (final !== editing.name) {
+      onRename(editing.name, final)
+      if (pick === editing.name) setPick(final)
+    }
+    setEditing(null)
+    setProblem(false)
+  }
+
+  // Return on the keyboard saves in both modes.
+  function onSubmit(e) {
+    e.preventDefault()
+    if (locked) return
+    if (mode === 'pick') save()
+    else if (editing?.kind === 'rename') rename()
   }
 
   const choice = (value, label) => (
@@ -109,23 +133,80 @@ function GroupSheet({ kit, names, onSave, onClose }) {
       <span>{label}</span>
     </label>
   )
+
+  const row = (name) => {
+    if (editing?.name === name && editing.kind === 'rename') {
+      return (
+        <li key={name} className="grow grow--open">
+          <input type="text" className="gname" value={editing.text} maxLength={GROUP_MAX} autoFocus aria-label={t('renameAria', { name })}
+            onChange={(e) => { setEditing({ ...editing, text: e.target.value }); setProblem(false) }} />
+          {problem && <p className="gproblem" role="alert">{t('errGroupName')}</p>}
+          <div className="sheet__row">
+            <button type="button" className="btn btn--cream" onClick={() => { setEditing(null); setProblem(false) }}>{t('cancel')}</button>
+            <button type="submit" className="btn btn--amber" disabled={locked}>{t('save')}</button>
+          </div>
+        </li>
+      )
+    }
+    if (editing?.name === name && editing.kind === 'delete') {
+      const n = counts.get(name) || 0
+      return (
+        <li key={name} className="grow grow--open">
+          <p className="grow__q">{n > 1 ? t('groupDelSome', { name, n }) : n === 1 ? t('groupDelOne', { name }) : t('groupDelNone', { name })}</p>
+          <div className="sheet__row">
+            <button type="button" className="btn btn--cream" autoFocus onClick={() => setEditing(null)}>{t('cancel')}</button>
+            <button type="button" className="btn btn--red" disabled={locked}
+              onClick={() => { onDelete(name); if (pick === name) setPick(''); setEditing(null) }}>{t('del')}</button>
+          </div>
+        </li>
+      )
+    }
+    return (
+      <li key={name} className="grow">
+        <span className="grow__name">{name}</span>
+        <button type="button" className="gact" disabled={locked} onClick={() => setEditing({ name, kind: 'rename', text: name })}
+          aria-label={t('renameAria', { name })}><IconEdit size={16} /> {t('rename')}</button>
+        <button type="button" className="gact" disabled={locked} onClick={() => setEditing({ name, kind: 'delete' })}
+          aria-label={t('deleteGroupAria', { name })}><IconTrash size={16} /> {t('del')}</button>
+      </li>
+    )
+  }
+
   return (
     <div className="sheet-back" onClick={(e) => { if (e.target === e.currentTarget) onClose() }}>
-      <form className="sheet sheet--tall" role="dialog" aria-modal="true" aria-labelledby="group-title" onSubmit={save}>
-        <p className="sheet__title" id="group-title">{t('moveTitle')}</p>
-        <p className="sheet__body" id="group-kit">{kit.title}</p>
-        <div role="radiogroup" aria-labelledby="group-kit">
-          {names.map(name => choice(name, name))}
-          {choice('', t('noGroup'))}
-          {choice(NEW, t('newGroup'))}
-        </div>
-        <input type="text" className="gname" value={typed} maxLength={GROUP_MAX} placeholder={t('newGroupPh')} aria-label={t('newGroup')}
-          onFocus={() => setPick(NEW)} onChange={(e) => { setTyped(e.target.value); setPick(NEW); setProblem(false) }} />
-        {problem && <p className="gproblem" role="alert">{t('errGroupName')}</p>}
-        <div className="sheet__row">
-          <button type="button" className="btn btn--cream" onClick={onClose}>{t('cancel')}</button>
-          <button type="submit" className="btn btn--amber">{t('save')}</button>
-        </div>
+      <form className="sheet sheet--tall" role="dialog" aria-modal="true" aria-labelledby="group-title" onSubmit={onSubmit}>
+        {mode === 'pick' ? (
+          <>
+            <p className="sheet__title" id="group-title">{t('moveTitle')}</p>
+            <p className="sheet__body" id="group-kit">{kit.title}</p>
+            <div role="radiogroup" aria-labelledby="group-kit">
+              {names.map(name => choice(name, name))}
+              {choice('', t('noGroup'))}
+              {choice(NEW, t('newGroup'))}
+            </div>
+            <input type="text" className="gname" value={typed} maxLength={GROUP_MAX} placeholder={t('newGroupPh')} aria-label={t('newGroup')}
+              onFocus={() => setPick(NEW)} onChange={(e) => { setTyped(e.target.value); setPick(NEW); setProblem(false) }} />
+            {problem && <p className="gproblem" role="alert">{t('errGroupName')}</p>}
+            {names.length > 0 && (
+              <button type="button" className="gedit" onClick={() => { setMode('edit'); setProblem(false) }}><IconEdit size={16} /> {t('editGroups')}</button>
+            )}
+            <div className="sheet__row">
+              <button type="button" className="btn btn--cream" onClick={onClose}>{t('cancel')}</button>
+              <button type="submit" className="btn btn--amber" disabled={locked}>{t('save')}</button>
+            </div>
+          </>
+        ) : (
+          <>
+            <p className="sheet__title" id="group-title">{t('editGroups')}</p>
+            <p className="sheet__body">{t('editGroupsBody')}</p>
+            {names.length > 0
+              ? <ul className="glist">{names.map(row)}</ul>
+              : <p className="sheet__body">{t('noGroupsYet')}</p>}
+            <div className="sheet__row">
+              <button type="button" className="btn btn--amber" onClick={() => { setMode('pick'); setEditing(null); setProblem(false) }}>{t('doneEditing')}</button>
+            </div>
+          </>
+        )}
       </form>
     </div>
   )
@@ -134,7 +215,8 @@ const NEW = '\u0000new' // cannot be a group name: names are cleaned text
 
 export default function KitList({ tab, onTab, onOpen }) {
   const { t } = useLang()
-  const { kits, state, saved, busyId, notice, load, move, regroup, remove } = useKits()
+  const { kits, state, saved, busyId, notice, load, move, regroup, renameGroup, remove } = useKits()
+  const [remembered, setRemembered] = useState(rememberedGroups)
   const [askDelete, setAskDelete] = useState(null)
   const [grouping, setGrouping] = useState(null) // the kit whose group is being chosen
   const closeGroup = useCallback(() => setGrouping(null), [])
@@ -167,8 +249,19 @@ export default function KitList({ tab, onTab, onOpen }) {
   }, [kits, tab, sort])
 
   // Every group you have, in any list, for the "Move to a group" box.
-  const names = useMemo(() => [...new Set(kits.map(k => k.group_name).filter(Boolean))]
-    .sort((a, b) => a.localeCompare(b)), [kits])
+  // and every name kept on this phone, so an empty group stays on offer.
+  const names = useMemo(() => {
+    const all = []
+    for (const n of [...kits.map(k => k.group_name).filter(Boolean), ...remembered]) {
+      if (!all.some(x => x.toLowerCase() === n.toLowerCase())) all.push(n)
+    }
+    return all.sort((a, b) => a.localeCompare(b))
+  }, [kits, remembered])
+  const counts = useMemo(() => {
+    const c = new Map()
+    for (const k of kits) if (k.group_name) c.set(k.group_name, (c.get(k.group_name) || 0) + 1)
+    return c
+  }, [kits])
   // The cards of this list under their group's name, in the order of the
   // sort: a group sits where its first kit falls. Kits without a group come
   // last. With no groups at all, the list has no headings.
@@ -242,8 +335,17 @@ export default function KitList({ tab, onTab, onOpen }) {
       ))}
 
       {grouping && (
-        <GroupSheet kit={grouping} names={names} onClose={closeGroup}
-          onSave={(kit, group) => { setGrouping(null); regroup(kit, group) }} />
+        <GroupSheet kit={kits.find(k => k.id === grouping.id) || grouping} names={names} counts={counts} locked={locked} onClose={closeGroup}
+          onSave={(kit, group) => { setGrouping(null); if (group) rememberGroup(group); setRemembered(rememberedGroups()); regroup(kit, group) }}
+          onRename={async (from, to) => {
+            // The kept name changes only once the kits have it too.
+            if (counts.has(from) && !(await renameGroup(from, to))) return
+            renameRememberedGroup(from, to); setRemembered(rememberedGroups())
+          }}
+          onDelete={async (name) => {
+            if (counts.has(name) && !(await renameGroup(name, null))) return
+            forgetGroup(name); setRemembered(rememberedGroups())
+          }} />
       )}
 
       {askDelete && (

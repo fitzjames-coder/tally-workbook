@@ -1,5 +1,6 @@
 import { supabase } from './supabaseClient'
 import { storedUserId } from './session'
+import { forgetAllGroups } from './groupMemory'
 import { withTimeout } from './withTimeout'
 import { heardFromServer, wakeConnection, wakeIfQuiet } from './connection'
 
@@ -40,6 +41,7 @@ export function clearKitCache() {
     localStorage.removeItem(CACHE_KEY)
     localStorage.removeItem(DRAFTS_KEY)
   } catch { /* storage blocked */ }
+  forgetAllGroups()
 }
 export function rememberKits(kits) {
   saveCache(kits)
@@ -184,6 +186,12 @@ export async function moveKit(id, list) {
 // a move between lists, this leaves the "updated" date alone.
 export async function setKitGroup(id, group) {
   await write(signal => supabase.from('workbook_kits').update({ group_name: group }).eq('id', id).select('id').abortSignal(signal).single())
+}
+
+// Renames a group on every kit that carries it, or (to = null) takes all
+// its kits out of it. One request; the lock limits it to your own kits.
+export async function renameGroupOnKits(from, to) {
+  await write(signal => supabase.from('workbook_kits').update({ group_name: to }).eq('group_name', from).abortSignal(signal))
 }
 
 // The database removes the kit's ticks and notes with it. A kit that is

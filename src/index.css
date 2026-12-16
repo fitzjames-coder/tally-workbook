@@ -500,3 +500,13 @@ a { color: var(--deep); }
 }
 .gproblem { margin: 8px 0 0; color: var(--cream); background: var(--red); border-radius: 6px; padding: 6px 10px; font-size: 0.88rem; }
 .sheet .gname + .gproblem + .sheet__row, .sheet .gname + .sheet__row { margin-top: 12px; }
+
+/* Edit groups (4g) */
+.gedit { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; margin: 8px 0 0; padding: 0; border: 0; background: none; color: var(--cream); font-size: 0.9rem; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+.glist { list-style: none; margin: 0 0 12px; padding: 0; }
+.grow { display: flex; align-items: center; gap: 4px; min-height: 48px; border-bottom: 1px solid var(--deep); }
+.grow--open { display: block; padding: 8px 0 10px; }
+.grow__name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.grow__q { margin: 0 0 10px; font-size: 0.92rem; }
+.grow--open .gname { margin: 0 0 10px; }
+.gact { display: inline-flex; align-items: center; gap: 4px; flex: none; min-height: 44px; padding: 0 6px; border: 0; background: none; color: var(--cream); font-size: 0.86rem; font-weight: 600; }

@@ -12,7 +12,9 @@ const TAB_LABEL = { active: 'tabActive', pinned: 'tabPinned', archived: 'tabArch
 const SORTS = ['newest', 'least', 'most']
 const SORT_LABEL = { newest: 'sortNewest', least: 'sortLeast', most: 'sortMost' }
 const SORT_KEY = 'workbook-sort'
+let chosenSort = null // the choice made since the app was opened, for a phone that blocks storage
 function savedSort() {
+  if (chosenSort) return chosenSort
   try {
     const saved = localStorage.getItem(SORT_KEY)
     return SORTS.includes(saved) ? saved : 'newest'
@@ -107,6 +109,7 @@ export default function KitList({ tab, onTab, onOpen }) {
   function nextSort() {
     const next = SORTS[(SORTS.indexOf(sort) + 1) % SORTS.length]
     setSort(next)
+    chosenSort = next
     try { localStorage.setItem(SORT_KEY, next) } catch { /* storage blocked: the choice lasts until the app closes */ }
   }
   const locked = saved || busyId !== null // no changes while offline or while one is being saved

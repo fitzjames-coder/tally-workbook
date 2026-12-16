@@ -1,9 +1,9 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useLang } from './lib/i18n'
 import { copyText } from './lib/copy'
 import { noteDraft } from './lib/kits'
 import { askText, exportText } from './lib/kitText'
-import { kitFileText, shareFileName, shareKitFile } from './lib/kitShare'
+import { kitFile, shareFileName, shareKitFile } from './lib/kitShare'
 
 // The copy boxes of an open kit: Export (brief L25, Screen 9), Ask Claude
 // (L27, Screen 12) and Share (L18, Screen 6). None of them saves anything.
@@ -59,14 +59,13 @@ function CopyRow({ getText, onClose, focusCancel }) {
 // notes (P9, Bravo), and hands it to the phone's share sheet.
 export function ShareSheet({ kit, onClose }) {
   const { t } = useLang()
-  const [state, setState] = useState('idle') // idle | busy | shared | saved | copied | failed
+  const [state, setState] = useState('idle') // idle | shared | saved | copied | failed
   const name = shareFileName(kit)
-  const getNote = noteGetter(kit)
-  const text = kitFileText(kit, getNote)
-  const carried = JSON.parse(text).progress || { ticks: [], notes: {} }
-  const counts = { ticks: carried.ticks.length, notes: Object.keys(carried.notes).length }
+  // Made once per change to the kit, not on every redraw.
+  const { text, counts, problem } = useMemo(() => kitFile(kit, noteGetter(kit)), [kit])
   async function onShare() {
-    setState('busy')
+    // Nothing is awaited before the share sheet opens: the phone allows it
+    // only straight from the tap.
     const how = await shareKitFile(name, text)
     setState(how === 'cancelled' ? 'idle' : how)
   }
@@ -74,17 +73,18 @@ export function ShareSheet({ kit, onClose }) {
   const done = state === 'shared' || state === 'saved' || state === 'copied'
   return (
     <Sheet id="share-title" title={t('shareTitle')} body={t('shareBody')} onClose={onClose}>
-      <p className="sheet__body">{t('shareCarries', counts)}</p>
+      <p className="sheet__body">{counts.ticks || counts.notes ? t('shareCarries', counts) : t('shareCarriesBare')}</p>
       <p className="sharefile"><span>{t('shareFile')}</span> <b>{name}</b></p>
+      {problem && <p className="band band--red copied" role="alert">{t(problem === 'tooBig' ? 'shareTooBig' : 'shareNoPictures')}</p>}
       {state === 'shared' && <p className="band band--green copied" role="status">{t('shareDone')}</p>}
       {state === 'saved' && <p className="band band--green copied" role="status">{t('shareSaved', { name })}</p>}
       {state === 'copied' && <p className="band band--green copied" role="status">{t('shareCopied')}</p>}
       {state === 'failed' && <p className="band band--red copied" role="alert">{t('shareFailed')}</p>}
       <div className="sheet__row">
         <button type="button" className="btn btn--cream" autoFocus onClick={onClose}>{done ? t('close') : t('cancel')}</button>
-        <button type="button" className="btn btn--amber" disabled={state === 'busy'} onClick={onShare}>{t('shareMake')}</button>
+        <button type="button" className="btn btn--amber" disabled={!!problem} onClick={onShare}>{t('shareMake')}</button>
       </div>
-      <button type="button" className="linkbtn sharecopy" onClick={onCopy}>{t('shareAsText')}</button>
+      {!problem && <button type="button" className="linkbtn sharecopy" onClick={onCopy}>{t('shareAsText')}</button>}
     </Sheet>
   )
 }

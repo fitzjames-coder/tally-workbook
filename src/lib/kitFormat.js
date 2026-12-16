@@ -209,11 +209,6 @@ function readLinks(v) {
     .filter(l => /^https?:\/\//i.test(l.url))
 }
 
-/**
- * Settles with { ok: true, kit, facts } or { ok: false, error, vars }.
- * error is a key of the strings table; facts are the numbers shown before
- * the kit is imported.
- */
 const NOTE_MAX = 20000
 function readProgress(raw, lines, phases) {
   if (!isObject(raw)) return null
@@ -221,12 +216,17 @@ function readProgress(raw, lines, phases) {
   const notes = {}
   if (isObject(raw.notes)) {
     for (const [key, body] of Object.entries(raw.notes)) {
-      if (phases.has(key) && typeof body === 'string' && body.trim()) notes[key] = body.slice(0, NOTE_MAX)
+      if (phases.has(key) && typeof body === 'string' && body.trim()) notes[key] = Array.from(body).slice(0, NOTE_MAX).join('') // never splits an emoji
     }
   }
   return ticks.length || Object.keys(notes).length ? { ticks, notes } : null
 }
 
+/**
+ * Settles with { ok: true, kit, facts, progress } or { ok: false, error, vars }.
+ * error is a key of the strings table; facts are the numbers shown before
+ * the kit is imported; progress is a shared kit's ticks and notes, or null.
+ */
 export function readKit(raw) {
   try {
     if (typeof raw !== 'string' || raw.trim() === '') fail('errKitEmpty')

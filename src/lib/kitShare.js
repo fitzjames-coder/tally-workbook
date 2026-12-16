@@ -1,4 +1,4 @@
-import { KIT_FORMAT, KIT_FORMAT_VERSION } from './kitFormat'
+import { KIT_FORMAT, KIT_FORMAT_VERSION, MAX_KIT_CHARS } from './kitFormat'
 import { APP_FIELDS } from './kitUpdate'
 import { partsOf } from './kitShape'
 
@@ -13,7 +13,10 @@ export function shareFileName(kit) {
 }
 
 // noteOf(phase) gives the newest text of a big step's notes box.
-export function kitFileText(kit, noteOf) {
+// Answers { text, counts, problem }: problem is null, 'tooBig' (the other
+// phone could not import it) or 'noPictures' (this phone's offline copy has
+// left the pictures out, so a file now would miss them).
+export function kitFile(kit, noteOf) {
   const out = { format: KIT_FORMAT, format_version: KIT_FORMAT_VERSION }
   for (const [key, value] of Object.entries(kit.content || {})) {
     if (!APP_FIELDS.includes(key) && key !== 'format' && key !== 'format_version') out[key] = value
@@ -31,7 +34,12 @@ export function kitFileText(kit, noteOf) {
     if (typeof text === 'string' && text.trim()) notes[p.key] = text
   }
   if (ticks.length || Object.keys(notes).length) out.progress = { ticks, notes }
-  return JSON.stringify(out, null, 2) + '\n'
+  const text = JSON.stringify(out) // compact, so it stays as small as the kit that came in
+  const named = partsOf(kit.content?.phases).some(p => p.picture || partsOf(p.steps).some(s => s.picture))
+  const pics = kit.content?.pictures
+  const problem = named && !(pics && typeof pics === 'object' && Object.keys(pics).length) ? 'noPictures'
+    : text.length > MAX_KIT_CHARS ? 'tooBig' : null
+  return { text, counts: { ticks: ticks.length, notes: Object.keys(notes).length }, problem }
 }
 
 // Hands the file to the phone's share sheet. Where a phone can't share a

@@ -187,6 +187,34 @@ const path = require('path');
   const ok = kits.find(k => k.title === 'Odd progress');
   say('5 kept', [ticks.filter(x => x.kit_id === ok.id).map(x => x.step_key), notes.filter(x => x.kit_id === ok.id).map(x => x.phase_key + ':' + x.body)]);
 
+  // 5b the notes write fails once: Import again sends just the ticks and notes
+  const retry = { ...file, id: 'retry-progress', title: 'Retry progress' };
+  noteFailNext = 1;
+  await newKit(); await clip(JSON.stringify(retry)); await page.getByRole('button', { name: 'Paste' }).click(); await page.waitForSelector('.found');
+  await page.getByRole('button', { name: 'Import kit' }).click(); await page.waitForTimeout(2500);
+  const rk = () => kits.find(k => k.title === 'Retry progress');
+  say('5b after the failed write: on New kit, notice, notes on server', [await page.locator('.found').count(), await page.locator('.note--red').count() ? await page.locator('.note--red').first().innerText() : 'none', notes.filter(x => x.kit_id === rk()?.id).length]);
+  await page.getByRole('button', { name: 'Import kit' }).click(); await page.waitForSelector('.tabs', { timeout: 8000 });
+  say('5b after Import again: ticks, notes on server, kits with that title', [ticks.filter(x => x.kit_id === rk().id).map(x => x.step_key), notes.filter(x => x.kit_id === rk().id).map(x => x.body), kits.filter(k => k.title === 'Retry progress').length]);
+
+  // 5c a kit whose pictures are missing on this phone (offline copy) can't be shared yet
+  kits.push({ id: 'np', title: 'No pictures here', kit_version: '1.0', source: 'Claude Chat', language: 'en', list: 'active', group_name: null, updated_at: '2026-12-17T00:00:00Z', content: { ...pk, id: 'no-pics', pictures: undefined } });
+  await page.reload({ waitUntil: 'networkidle' }); await page.waitForSelector('.tabs');
+  await page.locator('.kit', { hasText: 'No pictures here' }).locator('.kit__open').click(); await page.waitForSelector('.phase');
+  await page.getByRole('button', { name: 'Share kit' }).first().click();
+  say('5c missing pictures: message, button off', [await page.locator('.sheet .copied').innerText(), await page.getByRole('button', { name: 'Make kit file' }).isDisabled()]);
+  await page.keyboard.press('Escape');
+  // 5d too big with notes
+  noteDelay = 0;
+  await page.getByRole('button', { name: 'Back' }).click(); await page.waitForSelector('.tabs');
+  await page.locator('.kit', { hasText: 'Retry progress' }).locator('.kit__open').click(); await page.waitForSelector('.phase');
+  await page.locator('#phase-1 .notes__box').fill('x'.repeat(1100000)); await page.waitForTimeout(300);
+  await page.getByRole('button', { name: 'Share kit' }).first().click();
+  say('5d too big', [await page.locator('.sheet .copied').innerText(), await page.getByRole('button', { name: 'Make kit file' }).isDisabled()]);
+  await page.keyboard.press('Escape');
+  await page.locator('#phase-1 .notes__box').fill(''); await page.waitForTimeout(1500);
+  await page.getByRole('button', { name: 'Back' }).click(); await page.waitForSelector('.tabs');
+
   // 6 German box
   await page.locator('.strip__lang', { hasText: 'DE' }).click();
   await page.locator('.kit', { hasText: 'Odd progress' }).locator('.kit__open').click(); await page.waitForSelector('.phase');

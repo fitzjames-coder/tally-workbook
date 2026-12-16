@@ -35,6 +35,8 @@ export default function NewKit({ onBack, onAbout, onDone }) {
   const sampleId = useRef(null) // one id for the sample, however often it is asked for
   const updating = useRef(null) // { id, version }: the update this screen last asked for
   const carry = useRef(null)    // { id, progress }: a shared kit's ticks and notes, sent once the kit is in
+  const alive = useRef(true)    // false once this screen has closed
+  useEffect(() => { alive.current = true; return () => { alive.current = false } }, [])
 
   const locked = saved || busyId !== null || state !== 'ready' // nothing is added while offline or busy
   const haveSample = kits.some(k => k.source === SAMPLE_SOURCE)
@@ -52,7 +54,7 @@ export default function NewKit({ onBack, onAbout, onDone }) {
         // A shared kit: its ticks and notes follow, then the screen is done.
         // If that fails, the box stays, and Import tries again.
         carry.current = null
-        addProgress(id, c.progress).then(ok => { if (ok) onDone(); else carry.current = c })
+        addProgress(id, c.progress).then(ok => { if (ok) { if (alive.current) onDone() } else carry.current = c })
       } else onDone()
     }
     // The same for an update: once the list holds the new version, it got there.
@@ -116,7 +118,8 @@ export default function NewKit({ onBack, onAbout, onDone }) {
     if (!file) return
     setTyping(false)
     setFound(null)
-    if (file.size > MAX_KIT_CHARS) { setProblem({ error: 'errKitTooBig' }); return }
+    // The limit counts characters; a file's size counts bytes, up to 4 per character.
+    if (file.size > MAX_KIT_CHARS * 4) { setProblem({ error: 'errKitTooBig' }); return }
     let raw
     try { raw = await file.text() } catch { setProblem({ error: 'errKitFile' }); return }
     take(raw)
@@ -125,6 +128,13 @@ export default function NewKit({ onBack, onAbout, onDone }) {
   async function onImport() {
     if (!found) return
     const twin = twinOf(found.kit) // the list may have changed since the kit was read
+    // This screen's own import got in, but the shared ticks and notes didn't:
+    // tapping Import again sends just those.
+    if (twin && found.progress && !found.update && twin.id === found.rowId && compareVersions(found.kit.version, twin.kit_version) === 0) {
+      clearNotice()
+      if (await addProgress(twin.id, found.progress) && alive.current) onDone()
+      return
+    }
     if (twin || found.update) {
       if (!twin) { setFound(null); setProblem({ error: 'errKitGone' }); return }
       const turnedDown = versionProblem(found.kit, twin)

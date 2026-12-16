@@ -174,6 +174,13 @@ const path = require('path');
   await openGroup('Alpha kit'); say('13 German box', [await page.innerText('.sheet__title'), await options(), await page.locator('.gname').getAttribute('placeholder'), await page.locator('.sheet .btn--amber').innerText()]);
   await overflow('box de 320'); await shot('g13-box-de-320'); await page.keyboard.press('Escape');
 
+  // 14 Return on the keyboard saves, and the + Group pill is named for screen readers
+  await page.setViewportSize({ width: 390, height: 844 }); await page.locator('.strip__lang', { hasText: 'EN' }).click();
+  say('14 + Group name', await page.locator('.gpill--add').count() ? await page.locator('.gpill--add').first().getAttribute('aria-label') : 'no + Group pill on screen');
+  await openGroup('Alpha kit'); say('14 focus on open', await page.evaluate(() => document.activeElement.closest('.gopt')?.textContent));
+  await page.locator('.gname').fill('Return group 😀'); await page.locator('.gname').press('Enter'); await page.waitForTimeout(300);
+  say('14 Return saved', [await page.locator('.sheet').count(), kits.find(x => x.id === 'a').group_name]);
+
   say('calls', [...new Set(calls)].join(', '));
   console.log('PROBLEMS: ' + JSON.stringify(problems));
   await browser.close();

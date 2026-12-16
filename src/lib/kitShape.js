@@ -12,15 +12,22 @@ export const partsOf = (v) => listOf(v).filter(x => x !== null && typeof x === '
 export const GROUP_MAX = 60
 export function groupName(v) {
   if (typeof v !== 'string') return null
-  const name = v.replace(/\s+/g, ' ').trim().slice(0, GROUP_MAX).trim()
+  const clean = v.normalize('NFC')
+    .replace(/[\p{Cc}\p{Cf}]/gu, '') // invisible and control characters
+    .replace(/\s+/g, ' ')
+    .trim()
+  // Cut by whole characters, as the database counts them, so an emoji is
+  // never split in half.
+  const name = Array.from(clean).slice(0, GROUP_MAX).join('').trim()
   return name === '' ? null : name
 }
 // The spelling already in use for a name, whatever its capitals, so
 // "tally deck" joins "TALLY DECK" rather than making a second group.
 export function sameGroupAs(name, names) {
   if (!name) return null
-  const low = name.toLocaleLowerCase()
-  return names.find(n => n.toLocaleLowerCase() === low) || name
+  // Plain lower case, not the phone's own rules, so it works the same on every phone.
+  const low = name.toLowerCase()
+  return names.find(n => n.toLowerCase() === low) || name
 }
 
 // Every tickable line of a big step: its lettered steps, then its checkpoint.

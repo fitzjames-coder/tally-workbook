@@ -477,7 +477,7 @@ a { color: var(--deep); }
 .gpill--add { border-style: dashed; font-weight: 500; }
 .gpill--static { min-height: 0; }
 .khead__group { margin: 0 0 6px; }
-.gopt { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 2px 0; border-bottom: 1px solid var(--navy); overflow-wrap: anywhere; }
+.gopt { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 2px 0; border-bottom: 1px solid var(--deep); overflow-wrap: anywhere; }
 .gopt input { flex: none; width: 20px; height: 20px; margin: 0; accent-color: var(--amber); }
 .gname {
   width: 100%;

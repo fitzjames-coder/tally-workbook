@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useLang } from './lib/i18n'
 import { useKits } from './KitsContext'
 import { GROUP_MAX } from './lib/kitShape'
@@ -67,7 +67,7 @@ function KitCard({ kit, busy, onOpen, onMove, onGroup, onAskDelete }) {
       <div className="kit__group">
         {kit.group_name
           ? <button type="button" className="gpill" disabled={busy} onClick={() => onGroup(kit)} aria-label={t('groupPillAria', { name: kit.group_name })}><IconFolder size={14} /> {kit.group_name}</button>
-          : <button type="button" className="gpill gpill--add" disabled={busy} onClick={() => onGroup(kit)}><IconPlus size={14} /> {t('group')}</button>}
+          : <button type="button" className="gpill gpill--add" disabled={busy} onClick={() => onGroup(kit)} aria-label={t('groupAddAria')}><IconPlus size={14} /> {t('group')}</button>}
       </div>
       <div className="kit__acts">
         {kit.list === 'active' && <button type="button" className="act" disabled={busy} onClick={() => onMove(kit, 'pinned')}><IconPin size={16} /> {t('pin')}</button>}
@@ -94,7 +94,8 @@ function GroupSheet({ kit, names, onSave, onClose }) {
     return () => window.removeEventListener('keydown', onKey)
   }, [onClose])
 
-  function save() {
+  function save(e) {
+    e?.preventDefault() // Return on the keyboard saves too
     let group = pick === NEW ? groupName(typed) : (pick || null)
     if (pick === NEW && !group) { setProblem(true); return }
     group = sameGroupAs(group, names)
@@ -104,16 +105,17 @@ function GroupSheet({ kit, names, onSave, onClose }) {
 
   const choice = (value, label) => (
     <label key={'g-' + value} className="gopt">
-      <input type="radio" name="group" checked={pick === value} onChange={() => { setPick(value); setProblem(false) }} />
+      <input type="radio" name="group" checked={pick === value} autoFocus={pick === value}
+        onChange={() => { setPick(value); setProblem(false) }} />
       <span>{label}</span>
     </label>
   )
   return (
     <div className="sheet-back" onClick={(e) => { if (e.target === e.currentTarget) onClose() }}>
-      <div className="sheet sheet--tall" role="dialog" aria-modal="true" aria-labelledby="group-title">
+      <form className="sheet sheet--tall" role="dialog" aria-modal="true" aria-labelledby="group-title" onSubmit={save}>
         <p className="sheet__title" id="group-title">{t('moveTitle')}</p>
-        <p className="sheet__body">{kit.title}</p>
-        <div role="radiogroup" aria-labelledby="group-title">
+        <p className="sheet__body" id="group-kit">{kit.title}</p>
+        <div role="radiogroup" aria-labelledby="group-kit">
           {names.map(name => choice(name, name))}
           {choice('', t('noGroup'))}
           {choice(NEW, t('newGroup'))}
@@ -123,9 +125,9 @@ function GroupSheet({ kit, names, onSave, onClose }) {
         {problem && <p className="gproblem" role="alert">{t('errGroupName')}</p>}
         <div className="sheet__row">
           <button type="button" className="btn btn--cream" onClick={onClose}>{t('cancel')}</button>
-          <button type="button" className="btn btn--amber" onClick={save}>{t('save')}</button>
+          <button type="submit" className="btn btn--amber">{t('save')}</button>
         </div>
-      </div>
+      </form>
     </div>
   )
 }
@@ -136,6 +138,7 @@ export default function KitList({ tab, onTab, onOpen }) {
   const { kits, state, saved, busyId, notice, load, move, regroup, remove } = useKits()
   const [askDelete, setAskDelete] = useState(null)
   const [grouping, setGrouping] = useState(null) // the kit whose group is being chosen
+  const closeGroup = useCallback(() => setGrouping(null), [])
   const [sort, setSort] = useState(savedSort)
 
   // Escape closes the delete check, the same as Cancel.
@@ -240,7 +243,7 @@ export default function KitList({ tab, onTab, onOpen }) {
       ))}
 
       {grouping && (
-        <GroupSheet kit={grouping} names={names} onClose={() => setGrouping(null)}
+        <GroupSheet kit={grouping} names={names} onClose={closeGroup}
           onSave={(kit, group) => { setGrouping(null); regroup(kit, group) }} />
       )}
 

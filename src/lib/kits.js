@@ -2,7 +2,6 @@ import { supabase } from './supabaseClient'
 import { storedUserId } from './session'
 import { withTimeout } from './withTimeout'
 import { heardFromServer, wakeConnection, wakeIfQuiet } from './connection'
-import { SAMPLE_KIT } from './sampleKit'
 
 // Workbook's own tables only. Each row belongs to the account that made
 // it; the database lets an account reach nothing but its own rows, and
@@ -15,29 +14,8 @@ const KIT_COLUMNS = 'id,title,kit_version,source,language,list,content,updated_a
 
 export const LISTS = ['active', 'pinned', 'archived']
 
-// Every tickable line of a big step: its lettered steps, then its checkpoint.
-export function phaseKeys(phase) {
-  const keys = (phase.steps || []).map(s => s.key)
-  if (phase.checkpoint) keys.push(phase.checkpoint.key)
-  return keys
-}
-
-// Progress is worked out from the kit and its ticks, never stored.
-export function progressOf(kit) {
-  const phases = kit.content?.phases || []
-  const ticked = new Set(kit.ticks || [])
-  let total = 0
-  let done = 0
-  let current = 0 // 1-based number of the first big step with an open line
-  phases.forEach((phase, i) => {
-    const keys = phaseKeys(phase)
-    const open = keys.filter(k => !ticked.has(k)).length
-    total += keys.length
-    done += keys.length - open
-    if (open > 0 && current === 0) current = i + 1
-  })
-  return { total, done, phases: phases.length, current, started: done > 0, finished: total > 0 && done === total }
-}
+// What counts in a kit lives in kitShape.js; handed on here for the screens.
+export { phaseKeys, countedKeys, progressOf } from './kitShape'
 
 // The copy saved on this device carries the id of the account it belongs
 // to and is only ever handed back to that account. It holds the kits with
@@ -176,21 +154,23 @@ export async function loadKits() {
   }
 }
 
+// Adds one kit: the sample, or an imported one. `row` holds title,
+// kit_version, source, language and content (see rowFromKit).
 // The kit's id is made here, not by the database, so that sending the
 // same request twice can never make two kits.
-export async function addSampleKit() {
+export async function insertKit(row) {
   const id = crypto.randomUUID()
   await write(signal => supabase.from('workbook_kits')
-    .upsert({ id, ...SAMPLE_KIT }, { onConflict: 'id', ignoreDuplicates: true })
+    .upsert({ id, ...row }, { onConflict: 'id', ignoreDuplicates: true })
     .abortSignal(signal))
-  let row
+  let saved
   try {
-    row = await read(signal => supabase.from('workbook_kits').select(KIT_COLUMNS).eq('id', id).abortSignal(signal).single())
+    saved = await read(signal => supabase.from('workbook_kits').select(KIT_COLUMNS).eq('id', id).abortSignal(signal).single())
   } catch {
     // It is saved; only the read-back failed. Show it as sent.
-    row = { id, ...SAMPLE_KIT, list: 'active', updated_at: new Date().toISOString() }
+    saved = { id, ...row, list: 'active', updated_at: new Date().toISOString() }
   }
-  return { ...row, ticks: [], notes: {} }
+  return { ...saved, ticks: [], notes: {} }
 }
 
 // Moving a kit between lists is not a change to its instructions, so its

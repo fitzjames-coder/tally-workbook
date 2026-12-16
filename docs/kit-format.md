@@ -1,0 +1,89 @@
+# TALLY kit format
+
+Format `tally-kit`, version 1. Approved 16 Dec 2026 (build brief, L26).
+
+A kit is one text file. Its name ends in `.kit.json`. The same file is what
+you paste or choose in **Import**, what another AI is asked to write, and
+what **Share** will make. The reader is `src/lib/kitFormat.js`. A full real
+kit is in `docs/examples/test-corner-fusion-xtool-m2.kit.json`.
+
+The file is JSON. Text before or after the kit, and a code fence around it,
+are ignored on import: the kit is the part from the first `{` to the last `}`.
+
+## The kit
+
+| Field | Needed | What it is |
+| --- | --- | --- |
+| `format` | yes | Always `"tally-kit"`. |
+| `format_version` | yes | `1`. |
+| `id` | yes | The kit's own name for itself, for example `"test-corner-fusion-xtool-m2"`. It stays the same in every later version of the kit, so a newer file can replace the kit and keep its ticks and notes. |
+| `title` | yes | Shown on the card and at the top of the kit. |
+| `version` | yes | The kit's version, for example `"1.0"`. It goes up when the instructions change. |
+| `language` | yes | Two letters: `"en"` or `"de"`. A kit is never translated on its own. |
+| `source` | no | Who wrote it, for example `"Claude Chat"` or `"ChatGPT"`. Shown as "from …". |
+| `group` | no | The group the kit files itself into. |
+| `level` | no | `"simple"`, `"concise"` or `"detailed"`. |
+| `summary` | no | What the kit is for, one or two sentences. |
+| `needs` | no | List of things to have ready. Shown as "You need". |
+| `notes` | no | List of remarks and assumptions for the whole kit. |
+| `watch` | no | A watch-out that holds for the whole kit (amber band). |
+| `stop` | no | A stop rule that holds for the whole kit (red band). |
+| `phases` | yes | The big steps, in order. At least one. |
+| `pictures` | no | Pictures by name, see below. |
+| `links` | no | Sources: a list of `{ "label", "url" }`. Web addresses only. |
+
+## A big step (`phases[]`)
+
+| Field | Needed | What it is |
+| --- | --- | --- |
+| `key` | yes | Short and unique among the big steps: `"1"`, `"2"`, `"F"`. The notes box is stored under it. |
+| `title` | yes | The big step's name. |
+| `tool` | no | Where it happens: an app, a machine, the bench. |
+| `input` | no | What goes in. |
+| `output` | no | What comes out, with exact file names. |
+| `only_if` | no | Makes the whole big step conditional, for example `"Step 3 fails"`. It can be ticked but does not count toward progress. |
+| `intro` | no | One opening paragraph. |
+| `picture` | no | The name of one picture from `pictures`. |
+| `steps` | yes* | The lettered lines, see below. |
+| `table` | no | One small table: `{ "head": [..], "rows": [[..], ..] }`. Every row is as wide as the head. On a phone each row is shown as a block. |
+| `checkpoint` | no | `{ "key", "text", "items" }`. One tick. `items` is an optional list of conditions that must all hold. |
+| `watch` | no | Amber band. |
+| `stop` | no | Red band. |
+| `note` | no | Cream band for a plain remark. |
+
+\* A big step needs at least one step or a checkpoint.
+
+## A line (`steps[]`)
+
+| Field | Needed | What it is |
+| --- | --- | --- |
+| `key` | yes | The chip shown next to the line: `"2c"`. Unique in the whole kit, checkpoints included, because ticks are stored by it. Keep a line's key the same from one version to the next. |
+| `text` | yes | The instruction. |
+| `only_if` | no | Makes the line conditional, for example `"Box Joint is not listed"`. Not counted toward progress. |
+| `boxes` | no | Dark boxes under the line: a list of `{ "label", "text" }`. For menu paths, commands and exact values to type or save as. |
+| `picture` | no | The name of one picture from `pictures`. |
+
+## Marks inside text
+
+Text is plain. Three marks are understood, and nothing else:
+
+- `` `exact name` `` for file names, parameter names and anything typed as written
+- `**strong**`
+- `[label](https://address)` for a link
+
+Kit text is never treated as HTML.
+
+## Pictures
+
+`pictures` maps a name to `{ "alt", "svg" }` for a drawn diagram, or
+`{ "alt", "data" }` for an embedded picture (`data:image/...`). A step or a
+big step shows a picture by naming it in `picture`. Pictures are kept on
+import but not shown yet; that arrives with the pictures step.
+
+## Limits and rules
+
+- One kit file is at most 1 MB for now. The real limit is set with the pictures step.
+- Progress counts every line and checkpoint except "only if" lines and "only if" big steps.
+- Ticks and notes are not part of a kit file. They leave the app through Export.
+- A work sheet's verification list is not copied into a kit. The checkpoints and Export do that job.
+- Unknown fields are dropped on import.

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useLang } from './lib/i18n'
 import { useAuth } from './AuthGate'
 import { useKits } from './KitsContext'
@@ -7,6 +7,7 @@ import { IconLock, IconPlus } from './components/Icons'
 import About from './About'
 import KitList from './KitList'
 import KitView from './KitView'
+import NewKit from './NewKit'
 
 export default function App() {
   const { t } = useLang()
@@ -16,8 +17,7 @@ export default function App() {
   const [about, setAbout] = useState(false)  // About lies over whatever is underneath
   const [tab, setTab] = useState('active')
   const [askLock, setAskLock] = useState(false)
-  const [showNew, setShowNew] = useState(false)
-  const closeNew = useCallback(() => setShowNew(false), [])
+  const [showNew, setShowNew] = useState(false) // the New kit screen
 
   // Escape closes the lock check, the same as Cancel.
   useEffect(() => {
@@ -39,17 +39,24 @@ export default function App() {
     return <KitView kit={kit} onAbout={() => setAbout(true)} onBack={() => { clearNotice(); setOpenId(null); window.scrollTo(0, 0) }} />
   }
 
+  if (showNew) {
+    return (
+      <NewKit onAbout={() => setAbout(true)}
+        onBack={() => { clearNotice(); setShowNew(false); window.scrollTo(0, 0) }}
+        onDone={() => { setShowNew(false); setTab('active'); window.scrollTo(0, 0) }} />
+    )
+  }
+
   return (
     <div className="app">
       <LangStrip onAbout={() => setAbout(true)} />
       <header className="bar">
         <h1 className="bar__title">TALLY Workbook</h1>
         <button type="button" className="bar__icon" onClick={() => setAskLock(true)} aria-label={t('lock')}><IconLock size={20} /></button>
-        <button type="button" className="bar__new" onClick={() => setShowNew(true)}><IconPlus size={16} /> {t('newKit')}</button>
+        <button type="button" className="bar__new" onClick={() => { clearNotice(); setShowNew(true); window.scrollTo(0, 0) }}><IconPlus size={16} /> {t('newKit')}</button>
       </header>
       <main className="body">
-        <KitList tab={tab} onTab={setTab} showNew={showNew} onCloseNew={closeNew}
-          onOpen={(k) => { clearNotice(); setOpenId(k.id) }} />
+        <KitList tab={tab} onTab={setTab} onOpen={(k) => { clearNotice(); setOpenId(k.id) }} />
       </main>
       {askLock && (
         <div className="sheet-back" onClick={(e) => { if (e.target === e.currentTarget) setAskLock(false) }}>

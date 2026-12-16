@@ -1,0 +1,39 @@
+// What counts in a kit, worked out from the kit itself. No database here.
+
+// Every tickable line of a big step: its lettered steps, then its checkpoint.
+export function phaseKeys(phase) {
+  const keys = (phase.steps || []).map(s => s.key)
+  if (phase.checkpoint) keys.push(phase.checkpoint.key)
+  return keys
+}
+
+// The lines that count toward progress. An "only if" big step counts
+// nothing, and an "only if" line inside a big step does not count either:
+// both can be ticked, but a kit is done without them.
+export function countedKeys(phase) {
+  if (phase.only_if) return []
+  const keys = (phase.steps || []).filter(s => !s.only_if).map(s => s.key)
+  if (phase.checkpoint) keys.push(phase.checkpoint.key)
+  return keys
+}
+
+// Progress is worked out from the kit and its ticks, never stored.
+// phases:  how many big steps count (the "only if" ones are left out)
+// current: which of those, counted from 1, is the first with an open line
+export function progressOf(kit) {
+  const ticked = new Set(kit.ticks || [])
+  let total = 0
+  let done = 0
+  let main = 0
+  let current = 0
+  for (const phase of kit.content?.phases || []) {
+    if (phase.only_if) continue
+    main += 1
+    const keys = countedKeys(phase)
+    const open = keys.filter(k => !ticked.has(k)).length
+    total += keys.length
+    done += keys.length - open
+    if (open > 0 && current === 0) current = main
+  }
+  return { total, done, phases: main, current, started: done > 0, finished: total > 0 && done === total }
+}

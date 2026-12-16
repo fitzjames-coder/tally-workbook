@@ -64,12 +64,11 @@ function KitCard({ kit, busy, onOpen, onMove, onGroup, onAskDelete }) {
           </>
         )}
       </button>
-      <div className="kit__group">
-        {kit.group_name
-          ? <button type="button" className="gpill" disabled={busy} onClick={() => onGroup(kit)} aria-label={t('groupPillAria', { name: kit.group_name })}><IconFolder size={14} /> {kit.group_name}</button>
-          : <button type="button" className="gpill gpill--add" disabled={busy} onClick={() => onGroup(kit)} aria-label={t('groupAddAria')}><IconPlus size={14} /> {t('group')}</button>}
-      </div>
       <div className="kit__acts">
+        {/* The group pill shares the bottom row, so the card keeps its height. */}
+        {kit.group_name
+          ? <button type="button" className="gpill" disabled={busy} onClick={() => onGroup(kit)} aria-label={t('groupPillAria', { name: kit.group_name })}><IconFolder size={14} /> <span className="gpill__name">{kit.group_name}</span></button>
+          : <button type="button" className="gpill gpill--add" disabled={busy} onClick={() => onGroup(kit)} aria-label={t('groupAddAria')}><IconPlus size={14} /> <span className="gpill__name">{t('group')}</span></button>}
         {kit.list === 'active' && <button type="button" className="act" disabled={busy} onClick={() => onMove(kit, 'pinned')}><IconPin size={16} /> {t('pin')}</button>}
         {kit.list === 'pinned' && <button type="button" className="act" disabled={busy} onClick={() => onMove(kit, 'active')}><IconPin size={16} /> {t('unpin')}</button>}
         {kit.list !== 'archived' && <button type="button" className="act" disabled={busy} onClick={() => onMove(kit, 'archived')}><IconArchive size={16} /> {t('archive')}</button>}

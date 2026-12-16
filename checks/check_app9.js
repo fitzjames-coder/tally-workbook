@@ -181,6 +181,16 @@ const path = require('path');
   await page.locator('.gname').fill('Return group 😀'); await page.locator('.gname').press('Enter'); await page.waitForTimeout(300);
   say('14 Return saved', [await page.locator('.sheet').count(), kits.find(x => x.id === 'a').group_name]);
 
+  // 15 card height: pill in the bottom row
+  kits.find(x => x.id === 'a').group_name = null; await page.reload({ waitUntil: 'networkidle' }); await page.waitForSelector('.kit');
+  const heights = async () => page.locator('.kit').evaluateAll(els => els.map(el => el.querySelector('.kit__title').textContent + ' ' + Math.round(el.getBoundingClientRect().height) + 'px, bottom row ' + Math.round(el.querySelector('.kit__acts').getBoundingClientRect().height) + 'px'));
+  for (const [w, lang] of [[430, 'DE'], [390, 'EN'], [390, 'DE'], [375, 'DE'], [360, 'DE'], [320, 'EN'], [320, 'DE']]) {
+    await page.setViewportSize({ width: w, height: 844 }); await page.locator('.strip__lang', { hasText: lang }).click(); await page.waitForTimeout(150);
+    say('15 ' + w + ' ' + lang + ' card heights', await heights()); await overflow('cards ' + w + ' ' + lang);
+    await shot('g15-' + w + '-' + lang);
+  }
+  await page.setViewportSize({ width: 390, height: 844 }); await page.locator('.strip__lang', { hasText: 'EN' }).click();
+
   say('calls', [...new Set(calls)].join(', '));
   console.log('PROBLEMS: ' + JSON.stringify(problems));
   await browser.close();

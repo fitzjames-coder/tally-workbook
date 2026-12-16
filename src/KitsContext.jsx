@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
+import { forgetGroup, rememberGroups, renameRememberedGroup } from './lib/groupMemory'
 import { deleteKit, insertKit, isUnreachable, loadKits, moveKit, rememberKits, renameGroupOnKits, setKitGroup, setTick } from './lib/kits'
 
 // The account's kits, held once for the whole app: the list shows them and
@@ -20,7 +21,10 @@ export function KitsProvider({ children }) {
   const offline = useRef(false)    // mirrors `saved` for callbacks
   const ticking = useRef(new Set()) // lines whose tick is on its way to the server
 
-  const show = useCallback((next) => { latest.current = next; setKits(next) }, [])
+  const [groupsNo, setGroupsNo] = useState(0) // counts changes to the group names kept on the phone
+  // Every group the kits carry is kept on the phone too, so it stays on
+  // offer after its last kit leaves it (4g).
+  const show = useCallback((next) => { latest.current = next; rememberGroups(next.map(k => k.group_name)); setKits(next) }, [])
   const keep = useCallback((next) => { show(next); rememberKits(next) }, [show])
   const setOffline = useCallback((value) => { offline.current = value; setSaved(value) }, [])
 
@@ -88,9 +92,22 @@ export function KitsProvider({ children }) {
   const regroup = useCallback((kit, group) =>
     act(kit.id, () => setKitGroup(kit.id, group), (all) => all.map(k => (k.id === kit.id ? { ...k, group_name: group } : k))), [act])
 
-  // Renames a group on all its kits, or (to = null) empties it.
-  const renameGroup = useCallback((from, to) =>
-    act('groups', () => renameGroupOnKits(from, to), (all) => all.map(k => (k.group_name === from ? { ...k, group_name: to } : k))), [act])
+  // Renames a group on all its kits, or (to = null) deletes it and its kits
+  // go to no group. Every spelling of the name counts (capitals don't). The
+  // name kept on the phone changes only once the server has the kits.
+  // Answers true when it worked.
+  const renameGroup = useCallback(async (from, to) => {
+    const same = (n) => !!n && n.toLowerCase() === from.toLowerCase()
+    const forget = () => { if (to) renameRememberedGroup(from, to); else forgetGroup(from); setGroupsNo(n => n + 1) }
+    const spellings = [...new Set(latest.current.map(k => k.group_name).filter(same))]
+    if (!spellings.length) { forget(); return true } // only on the phone: nothing to send
+    const expected = latest.current.filter(k => same(k.group_name)).length
+    let changed = 0
+    const ok = await act('groups', async () => { changed = await renameGroupOnKits(spellings, to); forget() },
+      (all) => all.map(k => (same(k.group_name) ? { ...k, group_name: to } : k)))
+    if (ok && changed !== expected) load(true) // another phone changed them meanwhile: show what the server holds
+    return ok
+  }, [act, load])
 
   const remove = useCallback((kit) =>
     act(kit.id, () => deleteKit(kit.id), (all) => all.filter(k => k.id !== kit.id)), [act])
@@ -137,8 +154,8 @@ export function KitsProvider({ children }) {
 
   const value = useMemo(() => ({
     kits, state, saved, busyId, notice,
-    load, move, regroup, renameGroup, remove, addKit, toggleTick, noteSaved, lostConnection, clearNotice, flag,
-  }), [kits, state, saved, busyId, notice, load, move, regroup, renameGroup, remove, addKit, toggleTick, noteSaved, lostConnection, clearNotice, flag])
+    groupsNo, load, move, regroup, renameGroup, remove, addKit, toggleTick, noteSaved, lostConnection, clearNotice, flag,
+  }), [kits, state, saved, busyId, notice, groupsNo, load, move, regroup, renameGroup, remove, addKit, toggleTick, noteSaved, lostConnection, clearNotice, flag])
 
   return <KitsContext.Provider value={value}>{children}</KitsContext.Provider>
 }

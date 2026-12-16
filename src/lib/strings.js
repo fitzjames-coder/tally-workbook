@@ -310,10 +310,10 @@ export const STRINGS = {
     noGroupsYet: 'Du hast noch keine Gruppen.',
     doneEditing: 'Fertig',
     rename: 'Umbenennen',
-    renameAria: '{name} umbenennen',
-    deleteGroupAria: 'Die Gruppe {name} löschen',
+    renameAria: 'Umbenennen: {name}',
+    deleteGroupAria: 'Löschen: Gruppe {name}',
     groupDelNone: '„{name}“ löschen? Darin ist kein Kit.',
-    groupDelSome: '„{name}“ löschen? Ihre {n} Kits kommen zu „Ohne Gruppe“. Die Kits bleiben erhalten.',
+    groupDelSome: '„{name}“ löschen? Die {n} Kits darin kommen zu „Ohne Gruppe“. Die Kits bleiben erhalten.',
     groupDelOne: '„{name}“ löschen? Das Kit darin kommt zu „Ohne Gruppe“. Es bleibt erhalten.',
   },
 }

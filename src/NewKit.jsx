@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { rememberedGroups } from './lib/groupMemory'
 import { useLang } from './lib/i18n'
 import { useKits } from './KitsContext'
 import { MAX_KIT_CHARS, readKit, rowFromKit } from './lib/kitFormat'
@@ -98,8 +99,9 @@ export default function NewKit({ onBack, onAbout, onDone }) {
     if (twin) { setFound(null); setProblem({ error: 'errKitHave', vars: { title: twin.title } }); return }
     sent.current = found.rowId
     const row = rowFromKit(found.kit)
-    // A kit file that names a group joins the group of that name you already have.
-    row.group_name = sameGroupAs(row.group_name, [...new Set(kits.map(k => k.group_name).filter(Boolean))])
+    // A kit file that names a group joins the group of that name you already have,
+    // an empty one kept on the phone included.
+    row.group_name = sameGroupAs(row.group_name, [...kits.map(k => k.group_name).filter(Boolean), ...rememberedGroups()])
     addKit(row, found.rowId)
   }
 

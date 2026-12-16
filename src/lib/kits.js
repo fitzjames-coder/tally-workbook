@@ -22,8 +22,10 @@ export { phaseKeys, countedKeys, progressOf, listOf, partsOf, groupName, sameGro
 // to and is only ever handed back to that account. It holds the kits with
 // their ticks and notes.
 function saveCache(kits) {
+  const owner = storedUserId()
+  if (!owner) return // locked meanwhile: keep nothing
   try {
-    localStorage.setItem(CACHE_KEY, JSON.stringify({ owner: storedUserId(), kits }))
+    localStorage.setItem(CACHE_KEY, JSON.stringify({ owner, kits }))
   } catch {
     // Storage full or blocked: better no saved copy than an out-of-date one.
     try { localStorage.removeItem(CACHE_KEY) } catch { /* storage blocked */ }
@@ -190,8 +192,11 @@ export async function setKitGroup(id, group) {
 
 // Renames a group on every kit that carries it, or (to = null) takes all
 // its kits out of it. One request; the lock limits it to your own kits.
+// from: every spelling of the name the kits carry (capitals don't count).
+// Answers how many kits changed.
 export async function renameGroupOnKits(from, to) {
-  await write(signal => supabase.from('workbook_kits').update({ group_name: to }).eq('group_name', from).abortSignal(signal))
+  const rows = await write(signal => supabase.from('workbook_kits').update({ group_name: to }).in('group_name', from).select('id').abortSignal(signal))
+  return Array.isArray(rows) ? rows.length : 0
 }
 
 // The database removes the kit's ticks and notes with it. A kit that is

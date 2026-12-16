@@ -1,0 +1,34 @@
+# Checks
+
+Claude's own test walks for TALLY Workbook. They are not part of the app and
+are never built or deployed. Each one drives the app at phone width in
+Chrome (Playwright) against a stand-in database held inside the script, so
+no real data is read or written.
+
+Run them against a local build:
+
+```
+cp .env.example .env.production.local   # then put any stand-in URL in it, e.g. https://abcdefghijklmnopqrst.supabase.co
+npx vite build && npx vite preview --port 4173 --strictPort
+node checks/check_app6.js http://localhost:4173 /tmp/out abcdefghijklmnopqrst docs/examples/test-corner-fusion-xtool-m2.kit.json
+```
+
+The last argument but one is the 20-letter project ref of the stand-in URL.
+Every walk ends with a line `PROBLEMS: []` when nothing went wrong.
+
+| Script | What it walks |
+| --- | --- |
+| check_app.js | Sign-in screen, language switch, About, lock (Step 2b) |
+| check_app2.js | No connection and an expired login (Step 2b) |
+| check_app3.js | Kit list: lists, pin, archive, delete, sample (Step 2c) |
+| check_app4.js | Open kit: ticks, notes, lost answers, offline (Step 3) |
+| check_app5.js | Sign-in on a line that loses answers (Step 3, G15) |
+| check_app6.js | New kit and Import by paste and file (Step 4b) |
+| check_app7.js | Status colours and sort on the list (Step 4f) |
+| check_app8.js | Export and Ask Claude (Step 4c) |
+| check_reader.mjs | The kit reader on good and broken kit text (bundle first, see its top lines) |
+| shot.js | Screenshots of a local HTML page at phone width |
+| make_icons.py | The placeholder home-screen icons |
+
+Needs Playwright and a Chrome; the scripts were written in Claude's own
+workspace, where Chrome sits at /usr/bin/google-chrome.

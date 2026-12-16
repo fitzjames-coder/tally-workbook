@@ -228,7 +228,7 @@ export function readKit(raw) {
     if (!kit.version) fail('errKitHead', { field: 'version' })
     if (!/^[a-z]{2}$/.test(kit.language)) fail('errKitHead', { field: 'language' })
 
-    for (const field of ['source', 'group', 'summary']) {
+    for (const field of ['source', 'group', 'summary', 'origin']) {
       if (text(data[field])) kit[field] = text(data[field])
     }
     if (kit.source === SAMPLE_SOURCE) delete kit.source // only the built-in sample is the sample

@@ -5,7 +5,8 @@ import { countedKeys, dropNoteDraft, isUnreachable, keepNoteDraft, listOf, noteD
 import { SAMPLE_SOURCE } from './lib/sampleKit'
 import Rich from './lib/richText'
 import LangStrip from './components/LangStrip'
-import { IconBack } from './components/Icons'
+import { IconAsk, IconBack, IconCopy } from './components/Icons'
+import { AskSheet, ExportSheet } from './CopySheets'
 
 // One open kit, laid out from the kit format (docs/kit-format.md).
 // The instructions are read-only: the only things that change here are
@@ -166,7 +167,7 @@ function KitHead({ kit }) {
 // slot:   this big step's place on the screen, counted from 0
 // number: its place among the big steps that count, from 1; null for an
 //         "only if" big step, which can be ticked but counts nothing
-function Phase({ kit, phase, slot, number, count, off }) {
+function Phase({ kit, phase, slot, number, count, off, onAsk }) {
   const { t } = useLang()
   const { toggleTick } = useKits()
   const ticked = new Set(kit.ticks)
@@ -189,6 +190,9 @@ function Phase({ kit, phase, slot, number, count, off }) {
         {!optional && counted.length > 0 && <span className="phase__count">{done}/{counted.length}</span>}
       </header>
       <div className="phase__body">
+        <button type="button" className="ask" onClick={() => onAsk(slot)}>
+          <IconAsk size={16} /> {optional ? t('askAboutOpt', { title: phase.title }) : t('askAbout', { n: number })}
+        </button>
         {(phase.input || phase.output) && (
           <p className="phase__io">
             {phase.input && <span><b>{t('input')}:</b> <Rich text={phase.input} /></span>}
@@ -258,6 +262,8 @@ export default function KitView({ kit, onBack, onAbout }) {
   const count = phases.filter(p => !p.only_if).length
   let counter = 0
   const numbers = phases.map(p => (p.only_if ? null : ++counter))
+  const [sheet, setSheet] = useState(null) // null | 'export' | the place of the big step asked about
+  const closeSheet = useCallback(() => setSheet(null), [])
 
   // Opens at the big step you are on, not at the top every time.
   const startAt = useRef(progressOf(kit).current)
@@ -272,6 +278,7 @@ export default function KitView({ kit, onBack, onAbout }) {
       <header className="bar">
         <button type="button" className="bar__icon bar__icon--lead" onClick={onBack} aria-label={t('back')}><IconBack size={22} /></button>
         <h1 className="bar__title bar__title--kit">{kit.title}</h1>
+        <button type="button" className="bar__icon" onClick={() => setSheet('export')} aria-label={t('exportBtn')}><IconCopy size={20} /></button>
         <span className="pill pill--amber">v{kit.kit_version}</span>
       </header>
       <main className="body">
@@ -279,8 +286,11 @@ export default function KitView({ kit, onBack, onAbout }) {
         {notice && <p className="note note--red" role="alert">{t(notice)}</p>}
         <KitHead kit={kit} />
         {phases.map((phase, i) => (
-          <Phase key={phase.key} kit={kit} phase={phase} slot={i} number={numbers[i]} count={count} off={saved} />
+          <Phase key={phase.key} kit={kit} phase={phase} slot={i} number={numbers[i]} count={count} off={saved} onAsk={setSheet} />
         ))}
+        {phases.length > 0 && (
+          <button type="button" className="btn btn--navy kexport" onClick={() => setSheet('export')}><IconCopy size={18} /> {t('exportBtn')}</button>
+        )}
         {links.length > 0 && (
           <section className="card sources" aria-labelledby="sources-title">
             <h2 className="card__title" id="sources-title">{t('sources')}</h2>
@@ -288,6 +298,8 @@ export default function KitView({ kit, onBack, onAbout }) {
           </section>
         )}
       </main>
+      {sheet === 'export' && <ExportSheet kit={kit} numbers={numbers} count={count} onClose={closeSheet} />}
+      {typeof sheet === 'number' && phases[sheet] && <AskSheet kit={kit} slot={sheet} numbers={numbers} count={count} onClose={closeSheet} />}
     </div>
   )
 }

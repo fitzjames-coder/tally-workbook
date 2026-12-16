@@ -450,3 +450,53 @@ a { color: var(--deep); }
 .copied { display: block; min-height: 0; margin: 0 0 10px; }
 .sheet .notes__label { color: var(--cream); }
 .ask__box { margin: 0 0 10px; overflow-y: auto; }
+
+/* Groups (brief L24, Screen 8) */
+.gsec { margin: 0; }
+.ghead { display: flex; align-items: center; gap: 8px; margin: 14px 0 8px; font-size: 0.82rem; font-weight: 600; color: var(--navy); }
+.ghead span { flex: none; max-width: 85%; overflow-wrap: anywhere; }
+.ghead i { flex: 1; height: 1px; background: var(--peri); }
+.gsec:first-of-type .ghead { margin-top: 0; }
+.gpill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 100%;
+  min-height: 32px;
+  padding: 2px 10px;
+  border-radius: 14px;
+  border: 1px solid var(--peri);
+  background: #fff;
+  color: var(--navy);
+  font-size: 0.8rem;
+  font-weight: 600;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+/* In the card's bottom row a long name is cut short; the heading above shows it whole. */
+/* One line where the phone is wide enough: the pill gives up room first
+   and shortens its name; the heading above shows the name whole. */
+.kit__acts { flex-wrap: nowrap; align-items: center; gap: 0 2px; }
+.kit__acts .act { flex: none; padding: 0 4px; gap: 4px; }
+.kit__acts .gpill { flex: 0 1 auto; min-width: 56px; max-width: 9.5rem; margin: 0 2px; }
+.gpill svg { flex: none; }
+@media (max-width: 379px) { .kit__acts { flex-wrap: wrap; } }
+.gpill__name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.gpill--add { border-style: dashed; font-weight: 500; }
+.gpill--static { min-height: 0; }
+.khead__group { margin: 0 0 6px; }
+.gopt { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 2px 0; border-bottom: 1px solid var(--deep); overflow-wrap: anywhere; }
+.gopt input { flex: none; width: 20px; height: 20px; margin: 0; accent-color: var(--amber); }
+.gname {
+  width: 100%;
+  margin: 10px 0 0;
+  padding: 9px 10px;
+  border: 2px solid var(--peri);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--dark);
+  font: inherit;
+  font-size: 16px;
+}
+.gproblem { margin: 8px 0 0; color: var(--cream); background: var(--red); border-radius: 6px; padding: 6px 10px; font-size: 0.88rem; }
+.sheet .gname + .gproblem + .sheet__row, .sheet .gname + .sheet__row { margin-top: 12px; }

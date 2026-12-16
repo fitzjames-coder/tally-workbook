@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
-import { deleteKit, insertKit, isUnreachable, loadKits, moveKit, rememberKits, setTick } from './lib/kits'
+import { deleteKit, insertKit, isUnreachable, loadKits, moveKit, rememberKits, setKitGroup, setTick } from './lib/kits'
 
 // The account's kits, held once for the whole app: the list shows them and
 // an open kit ticks and notes on the same copy, so both always agree.
@@ -84,6 +84,10 @@ export function KitsProvider({ children }) {
   const move = useCallback((kit, list) =>
     act(kit.id, () => moveKit(kit.id, list), (all) => all.map(k => (k.id === kit.id ? { ...k, list } : k))), [act])
 
+  // group: a cleaned name, or null for no group.
+  const regroup = useCallback((kit, group) =>
+    act(kit.id, () => setKitGroup(kit.id, group), (all) => all.map(k => (k.id === kit.id ? { ...k, group_name: group } : k))), [act])
+
   const remove = useCallback((kit) =>
     act(kit.id, () => deleteKit(kit.id), (all) => all.filter(k => k.id !== kit.id)), [act])
 
@@ -129,8 +133,8 @@ export function KitsProvider({ children }) {
 
   const value = useMemo(() => ({
     kits, state, saved, busyId, notice,
-    load, move, remove, addKit, toggleTick, noteSaved, lostConnection, clearNotice, flag,
-  }), [kits, state, saved, busyId, notice, load, move, remove, addKit, toggleTick, noteSaved, lostConnection, clearNotice, flag])
+    load, move, regroup, remove, addKit, toggleTick, noteSaved, lostConnection, clearNotice, flag,
+  }), [kits, state, saved, busyId, notice, load, move, regroup, remove, addKit, toggleTick, noteSaved, lostConnection, clearNotice, flag])
 
   return <KitsContext.Provider value={value}>{children}</KitsContext.Provider>
 }

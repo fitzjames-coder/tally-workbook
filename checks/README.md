@@ -26,6 +26,7 @@ Every walk ends with a line `PROBLEMS: []` when nothing went wrong.
 | check_app6.js | New kit and Import by paste and file (Step 4b) |
 | check_app7.js | Status colours and sort on the list (Step 4f) |
 | check_app8.js | Export and Ask Claude (Step 4c) |
+| check_app9.js | Groups: move in, between and out, import into a group (Step 4d) |
 | check_reader.mjs | The kit reader on good and broken kit text (bundle first, see its top lines) |
 | shot.js | Screenshots of a local HTML page at phone width |
 | make_icons.py | The placeholder home-screen icons |

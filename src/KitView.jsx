@@ -5,7 +5,7 @@ import { countedKeys, dropNoteDraft, isUnreachable, keepNoteDraft, listOf, noteD
 import { SAMPLE_SOURCE } from './lib/sampleKit'
 import Rich from './lib/richText'
 import LangStrip from './components/LangStrip'
-import { IconAsk, IconBack, IconCopy } from './components/Icons'
+import { IconAsk, IconBack, IconCopy, IconFolder } from './components/Icons'
 import { AskSheet, ExportSheet } from './CopySheets'
 
 // One open kit, laid out from the kit format (docs/kit-format.md).
@@ -141,9 +141,10 @@ function KitHead({ kit }) {
   ].filter(Boolean).join(' · ')
   const needs = listOf(c.needs)
   const notes = listOf(c.notes)
-  if (!facts && !c.summary && needs.length === 0 && notes.length === 0 && !c.watch && !c.stop) return null
+  if (!kit.group_name && !facts && !c.summary && needs.length === 0 && notes.length === 0 && !c.watch && !c.stop) return null
   return (
     <section className="khead" aria-label={kit.title}>
+      {kit.group_name && <p className="khead__group"><span className="gpill gpill--static"><IconFolder size={14} /> {kit.group_name}</span></p>}
       {facts && <p className="khead__facts">{facts}</p>}
       {c.summary && <p className="khead__sum"><Rich text={c.summary} /></p>}
       {needs.length > 0 && (

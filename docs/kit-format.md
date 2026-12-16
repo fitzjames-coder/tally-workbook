@@ -21,7 +21,7 @@ are ignored on import.
 | `version` | yes | The kit's version, for example `"1.0"`, without a leading "v". It goes up when the instructions change. |
 | `language` | yes | Two letters, normally `"en"` or `"de"`. A kit is never translated on its own. |
 | `source` | no | Who wrote it, for example `"Claude Chat"` or `"ChatGPT"`. Shown as "from …". The word `"sample"` belongs to the built-in sample and is dropped. |
-| `group` | no | The group the kit files itself into. |
+| `group` | no | The group the kit files itself into, up to 60 characters. If you already have a group of that name, whatever its capitals, the kit joins it. |
 | `origin` | no | Where the kit was written, for example `"Claude Chat · project Cyberdeck build · TALLY Workbook build · 16 Dec 2026"`. Shown in the Ask Claude block, so a conversation can tell whether the kit came from it and point to the right one. |
 | `level` | no | `"simple"`, `"concise"` or `"detailed"`. |
 | `summary` | no | What the kit is for, one or two sentences. |

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useLang } from './lib/i18n'
 import { useKits } from './KitsContext'
 import { MAX_KIT_CHARS, readKit, rowFromKit } from './lib/kitFormat'
+import { sameGroupAs } from './lib/kits'
 import { SAMPLE_KIT, SAMPLE_SOURCE } from './lib/sampleKit'
 import LangStrip from './components/LangStrip'
 import { IconBack, IconFile, IconImport, IconPaste } from './components/Icons'
@@ -96,7 +97,10 @@ export default function NewKit({ onBack, onAbout, onDone }) {
     const twin = twinOf(found.kit) // the list may have changed since the kit was read
     if (twin) { setFound(null); setProblem({ error: 'errKitHave', vars: { title: twin.title } }); return }
     sent.current = found.rowId
-    addKit(rowFromKit(found.kit), found.rowId)
+    const row = rowFromKit(found.kit)
+    // A kit file that names a group joins the group of that name you already have.
+    row.group_name = sameGroupAs(row.group_name, [...new Set(kits.map(k => k.group_name).filter(Boolean))])
+    addKit(row, found.rowId)
   }
 
   function onAddSample() {

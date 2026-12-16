@@ -136,6 +136,18 @@ export const STRINGS = {
     askHead: 'TALLY KIT QUESTION',
     askRule: 'Claude: if this kit was not written in this conversation, say so first and name the right one if you can find it. Then help using the text below.',
     askQuestion: 'My question',
+
+    group: 'Group',
+    noGroup: 'No group',
+    groupOne: '{name} · 1 kit',
+    groupMany: '{name} · {n} kits',
+    groupPillAria: '{name}. The group of this kit, tap to move it.',
+    groupAddAria: 'Group: put this kit into a group',
+    moveTitle: 'Move to a group',
+    newGroup: 'New group',
+    newGroupPh: 'New group name',
+    errGroupName: 'Type a name for the new group.',
+    save: 'Save',
   },
   de: {
     about: 'Info',
@@ -269,6 +281,18 @@ export const STRINGS = {
     askHead: 'TALLY-KIT-FRAGE',
     askRule: 'Claude: Falls dieses Kit nicht in diesem Gespräch geschrieben wurde, sag das zuerst und nenne das richtige Gespräch, wenn du es findest. Hilf dann anhand des Textes unten.',
     askQuestion: 'Meine Frage',
+
+    group: 'Gruppe',
+    noGroup: 'Ohne Gruppe',
+    groupOne: '{name} · 1 Kit',
+    groupMany: '{name} · {n} Kits',
+    groupPillAria: '{name}. Die Gruppe dieses Kits, tippe zum Verschieben.',
+    groupAddAria: 'Gruppe: dieses Kit in eine Gruppe legen',
+    moveTitle: 'In eine Gruppe verschieben',
+    newGroup: 'Neue Gruppe',
+    newGroupPh: 'Name der neuen Gruppe',
+    errGroupName: 'Gib einen Namen für die neue Gruppe ein.',
+    save: 'Speichern',
   },
 }
 

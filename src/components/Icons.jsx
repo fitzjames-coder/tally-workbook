@@ -44,3 +44,6 @@ export const IconFile = (p) => (
 export const IconImport = (p) => (
   <Svg {...p}><path d="M5 15v4a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-4" /><line x1="12" y1="3" x2="12" y2="15" /><polyline points="8 11 12 15 16 11" /></Svg>
 )
+export const IconSort = (p) => (
+  <Svg {...p}><line x1="4" y1="7" x2="13" y2="7" /><line x1="4" y1="12" x2="10" y2="12" /><line x1="4" y1="17" x2="7" y2="17" /><line x1="18" y1="6" x2="18" y2="18" /><polyline points="15 15 18 18 21 15" /></Svg>
+)

@@ -1,11 +1,30 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useLang } from './lib/i18n'
 import { useKits } from './KitsContext'
 import { LISTS, progressOf } from './lib/kits'
 import { SAMPLE_SOURCE } from './lib/sampleKit'
-import { IconArchive, IconPin, IconRestore, IconTrash } from './components/Icons'
+import { IconArchive, IconPin, IconRestore, IconSort, IconTrash } from './components/Icons'
 
 const TAB_LABEL = { active: 'tabActive', pinned: 'tabPinned', archived: 'tabArchived' }
+
+// The order of the cards. One button steps through the three, and the
+// phone remembers the choice. Sorting never hides a kit.
+const SORTS = ['newest', 'least', 'most']
+const SORT_LABEL = { newest: 'sortNewest', least: 'sortLeast', most: 'sortMost' }
+const SORT_KEY = 'workbook-sort'
+let chosenSort = null // the choice made since the app was opened, for a phone that blocks storage
+function savedSort() {
+  if (chosenSort) return chosenSort
+  try {
+    const saved = localStorage.getItem(SORT_KEY)
+    return SORTS.includes(saved) ? saved : 'newest'
+  } catch { return 'newest' }
+}
+// How much of a kit is done, from 0 to 1.
+function shareDone(kit) {
+  const p = progressOf(kit)
+  return p.total > 0 ? p.done / p.total : 0
+}
 
 function sameDay(a, b) {
   return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate()
@@ -22,9 +41,12 @@ function KitCard({ kit, busy, onOpen, onMove, onAskDelete }) {
     : t('updatedOn', { date: when.toLocaleDateString(lang === 'de' ? 'de-DE' : 'en-GB') })
   const meta = [status, source, updated].filter(Boolean).join(' · ')
   const checks = t('checksDone', { n: p.done, m: p.total })
+  // The coloured edge says the same as the status words, at a glance:
+  // red not started, amber under way, green done.
+  const edge = p.finished ? 'done' : p.started ? 'going' : 'new'
 
   return (
-    <article className="kit">
+    <article className={'kit kit--' + edge}>
       {/* The upper part of the card opens the kit. */}
       <button type="button" className="kit__open" onClick={() => onOpen(kit)}>
         <span className="kit__head">
@@ -56,6 +78,7 @@ export default function KitList({ tab, onTab, onOpen }) {
   const { t } = useLang()
   const { kits, state, saved, busyId, notice, load, move, remove } = useKits()
   const [askDelete, setAskDelete] = useState(null)
+  const [sort, setSort] = useState(savedSort)
 
   // Escape closes the delete check, the same as Cancel.
   const asking = askDelete !== null
@@ -73,7 +96,22 @@ export default function KitList({ tab, onTab, onOpen }) {
   }
 
   const count = (list) => kits.filter(k => k.list === list).length
-  const shown = kits.filter(k => k.list === tab)
+  // The list arrives newest change first. The other two orders go by how
+  // much is done; kits that are equally far keep their newest-first order.
+  const shown = useMemo(() => {
+    const inTab = kits.filter(k => k.list === tab)
+    if (sort === 'newest') return inTab
+    const share = new Map(inTab.map(k => [k.id, shareDone(k)]))
+    const way = sort === 'least' ? 1 : -1
+    return [...inTab].sort((a, b) => way * (share.get(a.id) - share.get(b.id)))
+  }, [kits, tab, sort])
+
+  function nextSort() {
+    const next = SORTS[(SORTS.indexOf(sort) + 1) % SORTS.length]
+    setSort(next)
+    chosenSort = next
+    try { localStorage.setItem(SORT_KEY, next) } catch { /* storage blocked: the choice lasts until the app closes */ }
+  }
   const locked = saved || busyId !== null // no changes while offline or while one is being saved
 
   return (
@@ -89,6 +127,14 @@ export default function KitList({ tab, onTab, onOpen }) {
           </button>
         ))}
       </div>
+
+      {state === 'ready' && kits.length > 0 && (
+        <div className="sortrow">
+          <button type="button" className="sort" onClick={nextSort} aria-label={t('sortAria', { how: t(SORT_LABEL[sort]) })}>
+            <IconSort size={16} /> {t(SORT_LABEL[sort])}
+          </button>
+        </div>
+      )}
 
       {state === 'loading' && <p className="hint">{t('loading')}</p>}
       {state === 'error' && (

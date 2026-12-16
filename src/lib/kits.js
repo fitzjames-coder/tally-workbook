@@ -177,6 +177,15 @@ export async function insertKit(row, id = crypto.randomUUID()) {
   return { ...saved, ticks: [], notes: {} }
 }
 
+// A newer version of a kit you have replaces its instructions (4e). Its
+// list, group, ticks and notes stay; its "updated" date moves, because its
+// instructions changed. Sending it twice is harmless: the same text again.
+export async function replaceKit(id, row) {
+  const fields = { title: row.title, kit_version: row.kit_version, source: row.source, language: row.language, content: row.content, updated_at: new Date().toISOString() }
+  const saved = await write(signal => supabase.from('workbook_kits').update(fields).eq('id', id).select(KIT_COLUMNS).abortSignal(signal).single())
+  return saved || { id, ...fields }
+}
+
 // Moving a kit between lists is not a change to its instructions, so its
 // "updated" date is left alone. Fails if the kit is no longer there.
 export async function moveKit(id, list) {

@@ -19,7 +19,12 @@ export default function App() {
   const [askLock, setAskLock] = useState(false)
   const [showNew, setShowNew] = useState(false) // the New kit screen
   const leaveNew = useCallback(() => { clearNotice(); setShowNew(false); window.scrollTo(0, 0) }, [clearNotice])
-  const doneNew = useCallback(() => { setShowNew(false); setTab('active'); window.scrollTo(0, 0) }, [])
+  // An updated kit opens straight away, so its changes are seen (4e).
+  const doneNew = useCallback((updatedId) => {
+    setShowNew(false)
+    if (typeof updatedId === 'string') setOpenId(updatedId)
+    else { setTab('active'); window.scrollTo(0, 0) }
+  }, [])
 
   // Escape closes the lock check, the same as Cancel.
   useEffect(() => {

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { Fragment, useCallback, useEffect, useRef, useState } from 'react'
 import { useLang } from './lib/i18n'
 import { useKits } from './KitsContext'
 import { countedKeys, dropNoteDraft, isUnreachable, keepNoteDraft, listOf, noteDraft, partsOf, progressOf, saveNote } from './lib/kits'
@@ -7,6 +7,7 @@ import Rich from './lib/richText'
 import LangStrip from './components/LangStrip'
 import { IconAsk, IconBack, IconCopy, IconFolder } from './components/Icons'
 import { AskSheet, ExportSheet } from './CopySheets'
+import { lineTag, removedIn, removedPhasesAfter } from './lib/kitUpdate'
 
 // One open kit, laid out from the kit format (docs/kit-format.md).
 // The instructions are read-only: the only things that change here are
@@ -165,6 +166,60 @@ function KitHead({ kit }) {
   )
 }
 
+// The tag on a line that is new or changed in the latest version (4e).
+function VersionTag({ kit, lineKey }) {
+  const { t } = useLang()
+  const tag = lineTag(kit.content, lineKey)
+  if (!tag) return null
+  const version = kit.content.update.to
+  return <span className={'vtag vtag--' + tag}>{t(tag === 'added' ? 'tagNew' : 'tagChanged', { version })}</span>
+}
+
+// A line the newer version no longer has: crossed out, in its old place.
+// Its tick, if it had one, still shows, but it can't be changed and counts nothing.
+function GoneLine({ line, ticked }) {
+  const { t } = useLang()
+  return (
+    <div className="step step--gone">
+      <div className="step__row">
+        <input type="checkbox" className="tick tick--gone" checked={ticked.has(line.key)} disabled readOnly aria-label={line.key} />
+        <span className="chip chip--gone">{line.key}</span>
+        <span className="step__text">
+          <del><Rich text={line.text} /></del>
+          <span className="vtag vtag--removed">{t('tagRemoved', { version: line.version })}</span>
+        </span>
+      </div>
+    </div>
+  )
+}
+
+// A whole big step the newer version no longer has.
+function GonePhase({ kit, gone }) {
+  const { t } = useLang()
+  const ticked = new Set(kit.ticks)
+  const lines = (Array.isArray(kit.content?.removed) ? kit.content.removed : []).filter(r => r && r.phase === gone.key)
+  const note = Object.prototype.hasOwnProperty.call(kit.notes || {}, gone.key) && typeof kit.notes[gone.key] === 'string' ? kit.notes[gone.key].trim() : ''
+  return (
+    <section className="phase phase--gone" aria-label={t('removedPhase') + ': ' + gone.title}>
+      <header className="phase__head">
+        <div className="phase__names">
+          <p className="phase__label">{t('removedPhase')} · {t('tagRemoved', { version: gone.version })}</p>
+          <h2 className="phase__title"><del>{gone.title}</del></h2>
+        </div>
+      </header>
+      <div className="phase__body">
+        {lines.map(line => <GoneLine key={line.key} line={line} ticked={ticked} />)}
+        {note && (
+          <div className="notes">
+            <p className="notes__label">{t('notesForTitle', { title: gone.title })}</p>
+            <p className="notes__kept">{note}</p>
+          </div>
+        )}
+      </div>
+    </section>
+  )
+}
+
 // slot:   this big step's place on the screen, counted from 0
 // number: its place among the big steps that count, from 1; null for an
 //         "only if" big step, which can be ticked but counts nothing
@@ -178,6 +233,9 @@ function Phase({ kit, phase, slot, number, count, off, onAsk }) {
   const lead = optional ? t('onlyIf', { what: phase.only_if }) : t('stepOf', { n: number, m: count })
   const label = lead + (phase.tool ? ' · ' + phase.tool : '')
   const name = optional ? phase.key : number // what its checkpoint and its notes box call it
+  // Lines a newer version took out, each shown after the line it followed.
+  const gone = removedIn(kit.content, phase)
+  const goneAfter = (key) => gone.filter(r => r.after === key).map(line => <GoneLine key={'gone-' + line.key} line={line} ticked={ticked} />)
 
   return (
     <section className={'phase ' + (optional ? 'phase--opt' : 'phase--' + ((number - 1) % 3))}
@@ -201,10 +259,12 @@ function Phase({ kit, phase, slot, number, count, off, onAsk }) {
           </p>
         )}
         {phase.intro && <p className="phase__intro"><Rich text={phase.intro} /></p>}
+        {goneAfter(null)}
         {partsOf(phase.steps).map(step => {
           const boxes = Array.isArray(step.boxes) ? step.boxes : step.cmd ? [step.cmd] : [] // cmd: kits saved before the format was ruled
           return (
-            <div key={step.key} className="step">
+            <Fragment key={step.key}>
+            <div className="step">
               <label className="step__row">
                 <input type="checkbox" className={'tick' + (step.only_if ? ' tick--opt' : '')} checked={ticked.has(step.key)} disabled={off}
                   onChange={() => toggleTick(kit.id, step.key)} />
@@ -212,12 +272,16 @@ function Phase({ kit, phase, slot, number, count, off, onAsk }) {
                 <span className="step__text">
                   {step.only_if && <span className="iftag">{t('onlyIf', { what: step.only_if })}</span>}
                   <Rich text={step.text} />
+                  <VersionTag kit={kit} lineKey={step.key} />
                 </span>
               </label>
               {boxes.map((box, i) => <p key={i} className="cmd">{box.label && <b>{box.label}</b>}{' '}{box.text}</p>)}
             </div>
+            {goneAfter(step.key)}
+            </Fragment>
           )
         })}
+        {goneAfter('*end')}
         {phase.table && (
           <div className="ktable">
             {listOf(phase.table.rows).map((row, r) => (
@@ -236,6 +300,7 @@ function Phase({ kit, phase, slot, number, count, off, onAsk }) {
               onChange={() => toggleTick(kit.id, phase.checkpoint.key)} />
             <span>
               <b>{t('checkpoint', { n: name })}</b>{' '}<Rich text={phase.checkpoint.text} />
+              <VersionTag kit={kit} lineKey={phase.checkpoint.key} />
               {listOf(phase.checkpoint.items).length > 0 && (
                 <span className="band__items" role="list">
                   {listOf(phase.checkpoint.items).map((item, i) => <span key={i} className="band__item" role="listitem"><Rich text={item} /></span>)}
@@ -251,6 +316,24 @@ function Phase({ kit, phase, slot, number, count, off, onAsk }) {
           label={optional ? t('notesForTitle', { title: phase.title }) : t('notesFor', { n: number })} />
       </div>
     </section>
+  )
+}
+
+// The band under the top bar after a newer version came in (4e, Screen 3).
+function UpdateBand({ kit }) {
+  const { lang, t } = useLang()
+  const u = kit.content?.update
+  if (!u || typeof u !== 'object' || !u.to) return null
+  const when = new Date(u.at)
+  const today = new Date()
+  const date = isNaN(when) ? '' : when.toDateString() === today.toDateString() ? t('updatedToday2') : when.toLocaleDateString(lang === 'de' ? 'de-DE' : 'en-GB')
+  const removed = (Array.isArray(kit.content.removed) ? kit.content.removed : []).filter(r => r && r.version === u.to).length
+  const counts = { removed, added: Array.isArray(u.added) ? u.added.length : 0, changed: Array.isArray(u.changed) ? u.changed.length : 0 }
+  return (
+    <p className="kupdate" role="status">
+      <b>{t('updatedBanner', { date, from: u.from, to: u.to })}</b>
+      <span>{t('updateCounts', counts)}</span>
+    </p>
   )
 }
 
@@ -285,10 +368,16 @@ export default function KitView({ kit, onBack, onAbout }) {
       <main className="body">
         {saved && <p className="note" role="status">{t('offlineKit')} <button type="button" className="note__btn" onClick={() => load(true)}>{t('retry')}</button></p>}
         {notice && <p className="note note--red" role="alert">{t(notice)}</p>}
+        <UpdateBand kit={kit} />
         <KitHead kit={kit} />
+        {removedPhasesAfter(kit.content, phases, null).map(g => <GonePhase key={'gone-' + g.key} kit={kit} gone={g} />)}
         {phases.map((phase, i) => (
-          <Phase key={phase.key} kit={kit} phase={phase} slot={i} number={numbers[i]} count={count} off={saved} onAsk={setSheet} />
+          <Fragment key={phase.key}>
+            <Phase kit={kit} phase={phase} slot={i} number={numbers[i]} count={count} off={saved} onAsk={setSheet} />
+            {removedPhasesAfter(kit.content, phases, phase.key).map(g => <GonePhase key={'gone-' + g.key} kit={kit} gone={g} />)}
+          </Fragment>
         ))}
+        {removedPhasesAfter(kit.content, phases, '*end').map(g => <GonePhase key={'gone-' + g.key} kit={kit} gone={g} />)}
         {phases.length > 0 && (
           <button type="button" className="btn btn--navy kexport" onClick={() => setSheet('export')}><IconCopy size={18} /> {t('exportBtn')}</button>
         )}

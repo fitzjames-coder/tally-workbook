@@ -4,6 +4,7 @@ import { useLang } from './lib/i18n'
 import { useKits } from './KitsContext'
 import { MAX_KIT_CHARS, readKit, rowFromKit } from './lib/kitFormat'
 import { sameGroupAs } from './lib/kits'
+import { compareVersions, updateKit as mergeVersion } from './lib/kitUpdate'
 import { SAMPLE_KIT, SAMPLE_SOURCE } from './lib/sampleKit'
 import LangStrip from './components/LangStrip'
 import { IconBack, IconFile, IconImport, IconPaste } from './components/Icons'
@@ -24,10 +25,10 @@ const LANG_LABEL = { en: 'langEn', de: 'langDe' }
 
 export default function NewKit({ onBack, onAbout, onDone }) {
   const { t } = useLang()
-  const { kits, state, saved, busyId, notice, addKit, clearNotice } = useKits()
+  const { kits, state, saved, busyId, notice, addKit, updateKit, clearNotice } = useKits()
   const [typing, setTyping] = useState(false) // the box for pasting by hand is open
   const [typed, setTyped] = useState('')
-  const [found, setFound] = useState(null)     // { kit, facts, rowId }: read and ready to import
+  const [found, setFound] = useState(null)     // { kit, facts, rowId, update? }: read and ready to import or to update
   const [problem, setProblem] = useState(null) // { error, vars }: why the text was turned down
   const filePicker = useRef(null)
   const sent = useRef(null)     // the id of the row this screen last asked to add
@@ -47,12 +48,21 @@ export default function NewKit({ onBack, onAbout, onDone }) {
     }
   }, [kits, clearNotice, onDone])
 
-  // The kit names itself. Bringing in a newer version of a kit you already
-  // have belongs to kit versions, a later step.
+  // The kit names itself, so a newer version of a kit you already have
+  // replaces it (4e), keeping your ticks and notes. The same version again,
+  // or an older one, is turned down.
   const twinOf = (kit) => kits.find(k => typeof k.content?.id === 'string' && k.content.id.toLowerCase() === kit.id)
 
   // byHand: the text came out of the clipboard, so when it cannot be read
   // it is put into the box, where it can be looked at and replaced.
+  // null when the kit can be imported or updated; otherwise why not.
+  function versionProblem(kit, twin) {
+    const order = compareVersions(kit.version, twin.kit_version)
+    if (order === 0) return { error: 'errKitSame', vars: { title: twin.title, version: twin.kit_version } }
+    if (order < 0) return { error: 'errKitOlder', vars: { title: twin.title, have: twin.kit_version, file: kit.version } }
+    return null
+  }
+
   function take(raw, byHand = false) {
     clearNotice()
     sent.current = null // an earlier try no longer decides when this screen is done
@@ -64,10 +74,11 @@ export default function NewKit({ onBack, onAbout, onDone }) {
       return
     }
     const twin = twinOf(result.kit)
-    if (twin) { setFound(null); setProblem({ error: 'errKitHave', vars: { title: twin.title } }); return }
+    const turnedDown = twin && versionProblem(result.kit, twin)
+    if (turnedDown) { setFound(null); setProblem(turnedDown); return }
     setProblem(null)
     setTyping(false)
-    setFound({ ...result, rowId: rowIdFor(result.kit.id) })
+    setFound({ ...result, rowId: rowIdFor(result.kit.id), update: twin ? { twin, ...mergeVersion(twin.content, result.kit) } : null })
   }
 
   // Takes the kit straight from the clipboard where the phone allows it;
@@ -93,10 +104,19 @@ export default function NewKit({ onBack, onAbout, onDone }) {
     take(raw)
   }
 
-  function onImport() {
+  async function onImport() {
     if (!found) return
     const twin = twinOf(found.kit) // the list may have changed since the kit was read
-    if (twin) { setFound(null); setProblem({ error: 'errKitHave', vars: { title: twin.title } }); return }
+    if (twin || found.update) {
+      if (!twin) { setFound(null); setProblem({ error: 'errKitGone' }); return }
+      const turnedDown = versionProblem(found.kit, twin)
+      if (turnedDown) { setFound(null); setProblem(turnedDown); return }
+      const row = rowFromKit(found.kit)
+      row.content = mergeVersion(twin.content, found.kit).content
+      const ok = await updateKit(twin, row)
+      if (ok) onDone(twin.id)
+      return
+    }
     sent.current = found.rowId
     const row = rowFromKit(found.kit)
     // A kit file that names a group joins the group of that name you already have,
@@ -153,15 +173,18 @@ export default function NewKit({ onBack, onAbout, onDone }) {
 
           {found && (
             <div className="found" role="status">
-              <p className="found__label">{t('kitFound')}</p>
+              <p className="found__label">{found.update ? t('kitNewer') : t('kitFound')}</p>
               <p className="found__head">
                 <span className="kit__title">{found.kit.title}</span>
-                <span className="pill pill--amber">v{found.kit.version}</span>
+                {found.update
+                  ? <span className="pill pill--amber">{t('versionStep', { from: found.update.twin.kit_version, to: found.kit.version })}</span>
+                  : <span className="pill pill--amber">v{found.kit.version}</span>}
               </p>
-              <p className="found__facts">{facts}</p>
+              <p className="found__facts">{found.update ? t('updateCounts', found.update.counts) : facts}</p>
+              {found.update && <p className="found__facts">{t('updateKeeps')}</p>}
               <div className="sheet__row">
                 <button type="button" className="btn btn--cream" onClick={() => setFound(null)}>{t('cancel')}</button>
-                <button type="button" className="btn btn--amber" disabled={locked} onClick={onImport}>{t('importKit')}</button>
+                <button type="button" className="btn btn--amber" disabled={locked} onClick={onImport}>{found.update ? t('updateKitBtn') : t('importKit')}</button>
               </div>
             </div>
           )}

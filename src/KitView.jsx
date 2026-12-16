@@ -7,6 +7,7 @@ import Rich from './lib/richText'
 import LangStrip from './components/LangStrip'
 import { IconAsk, IconBack, IconCopy, IconFolder } from './components/Icons'
 import { AskSheet, ExportSheet } from './CopySheets'
+import Picture from './Picture'
 import { lineTag, linesInOrder, linesOfGonePhase, phasesInOrder } from './lib/kitUpdate'
 
 // One open kit, laid out from the kit format (docs/kit-format.md).
@@ -266,6 +267,7 @@ function Phase({ kit, phase, slot, number, count, off, onAsk }) {
           </p>
         )}
         {phase.intro && <p className="phase__intro"><Rich text={phase.intro} /></p>}
+        {phase.picture && <Picture kit={kit} name={phase.picture} />}
         {order.map(item => {
           if (item.gone) return <GoneLine key={'gone-' + item.gone.key} line={item.gone} ticked={ticked} />
           const step = stepByKey.get(item.live)
@@ -284,6 +286,7 @@ function Phase({ kit, phase, slot, number, count, off, onAsk }) {
                 </span>
               </label>
               {boxes.map((box, i) => <p key={i} className="cmd">{box.label && <b>{box.label}</b>}{' '}{box.text}</p>)}
+              {step.picture && <Picture kit={kit} name={step.picture} />}
             </div>
           )
         })}

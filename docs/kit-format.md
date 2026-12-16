@@ -79,12 +79,22 @@ Kit text is never treated as HTML.
 `pictures` maps a name to `{ "alt", "svg" }` for a drawn diagram, or
 `{ "alt", "data" }` for an embedded picture (`data:image/...`). Picture names
 follow the same rule as keys. A step or a big step shows a picture by naming
-it in `picture`. Pictures are kept on
-import but not shown yet; that arrives with the pictures step.
+it in `picture`. A big step's picture shows under its opening line, a
+step's picture under its text and boxes. Tap a picture to see it full size.
+The `alt` text is shown under the picture as its caption.
+
+A drawing is SVG text that starts with `<svg` (an XML line or a comment may
+come first). A picture is a `data:image/png`, `jpeg`, `gif`, `webp` or
+`svg+xml` address in base64. Both are only ever shown as an image, so a
+drawing can't run code or load anything from the web; scripts and links
+inside it do nothing. Pictures are kept inside the kit's own row in the
+database, with no picture store (P5, ruled 16 Dec). Photos should be shrunk
+before they go into a kit file, because the whole file is at most 1 MB.
+A picture name the kit doesn't hold shows nothing.
 
 ## Limits and rules
 
-- One kit file is at most 1 MB for now. The real limit is set with the pictures step.
+- One kit file is at most 1 MB, pictures included.
 - Progress counts every line and checkpoint except "only if" lines and "only if" big steps. A kit needs at least one line that counts.
 - Ticks and notes are not part of a kit file. They leave the app through Export, and one big step at a time through Ask Claude.
 - A work sheet's verification list is not copied into a kit. The checkpoints and Export do that job.

@@ -531,3 +531,15 @@ a { color: var(--deep); }
 .phase--gone .phase__label { color: var(--dark); }
 .notes__kept { margin: 0; padding: 8px 10px; border: 1px solid var(--peri); border-radius: 8px; background: var(--paper, #FBF9F4); font-size: 0.92rem; white-space: pre-wrap; overflow-wrap: anywhere; }
 .found__head .pill { white-space: normal; overflow-wrap: anywhere; }
+
+/* Pictures from the kit file (Step 5) */
+.kpic { margin: 10px 0 4px; }
+.kpic__btn { display: block; width: 100%; padding: 0; border: 1px solid var(--peri); border-radius: 8px; background: #fff; overflow: hidden; cursor: zoom-in; }
+.kpic__btn img { display: block; width: 100%; height: auto; max-height: 60vh; object-fit: contain; }
+.kpic__cap { margin: 4px 2px 0; font-size: 0.84rem; color: var(--navy); overflow-wrap: anywhere; }
+.kpic--broken { padding: 10px 12px; border: 1px dashed var(--peri); border-radius: 8px; font-size: 0.86rem; color: var(--navy); }
+.kpic__back { align-items: center; }
+.kpic__big { position: relative; width: min(100%, 960px); max-height: 92vh; overflow: auto; padding: 46px 10px 12px; border-radius: 12px; background: #fff; }
+.kpic__big img { display: block; width: 100%; height: auto; }
+.kpic__close { position: absolute; top: 6px; right: 6px; width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; border: 0; border-radius: 8px; background: var(--navy); color: var(--cream); }
+.kpic__cap--big { margin-top: 8px; }

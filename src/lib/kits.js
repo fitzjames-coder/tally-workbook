@@ -224,8 +224,15 @@ export async function renameGroupOnKits(from, to) {
 
 // The database removes the kit's ticks and notes with it. A kit that is
 // already gone counts as deleted.
+// Everything goes for good: the row with its pictures (they live inside it,
+// P5), its ticks and notes (the database removes those with it), and on
+// this phone any unsent note text for it (the saved list is rewritten
+// without it straight after).
 export async function deleteKit(id) {
   await write(signal => supabase.from('workbook_kits').delete().eq('id', id).abortSignal(signal))
+  const texts = readDrafts()
+  const mine = Object.keys(texts).filter(key => key.split('|')[0] === id)
+  if (mine.length) { for (const key of mine) delete texts[key]; writeDrafts(texts) }
 }
 
 // A tick is one row; removing the tick removes the row. Ticking a line

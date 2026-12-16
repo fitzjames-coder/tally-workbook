@@ -24,6 +24,8 @@ const fail = (error, vars) => { throw new KitProblem(error, vars) }
 const text = (v) => (typeof v === 'string' ? v.trim() : '')
 // A short value may arrive as a number ("version": 1.2, "key": 1).
 const VERSION_MAX = 20
+const SVG_START = /^(<\?xml[^>]*>\s*)?(<!--[\s\S]*?-->\s*)*<svg[\s>]/i
+const DATA_IMAGE = /^data:image\/(png|jpe?g|gif|webp|svg\+xml);base64,[A-Za-z0-9+/=\s]+$/i
 const short = (v) => (typeof v === 'number' && Number.isFinite(v) ? String(v) : text(v))
 const texts = (v) => (Array.isArray(v) ? v.map(text).filter(Boolean) : [])
 const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v)
@@ -184,7 +186,7 @@ function readPhase(p, n, phases, lines) {
   return phase
 }
 
-// Pictures ride along untouched for now; they are shown from a later step.
+// Pictures ride inside the kit file and are kept in the kit's own row (P5).
 function readPictures(v) {
   const pictures = []
   if (!isObject(v)) return {}
@@ -192,8 +194,10 @@ function readPictures(v) {
     if (!isKey(name) || !isObject(pic)) continue
     const out = {}
     if (text(pic.alt)) out.alt = text(pic.alt)
-    if (text(pic.svg).startsWith('<svg')) out.svg = text(pic.svg)
-    else if (text(pic.data).startsWith('data:image/')) out.data = text(pic.data)
+    // A drawing may open with an XML line or a comment before <svg>. A
+    // picture must be a plain image type, sent as base64.
+    if (SVG_START.test(text(pic.svg))) out.svg = text(pic.svg)
+    else if (DATA_IMAGE.test(text(pic.data))) out.data = text(pic.data).replace(/\s+/g, '')
     if (out.svg || out.data) pictures.push([name, out])
   }
   return Object.fromEntries(pictures)

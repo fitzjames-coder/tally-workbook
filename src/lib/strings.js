@@ -148,6 +148,17 @@ export const STRINGS = {
     newGroupPh: 'New group name',
     errGroupName: 'Type a name for the new group.',
     save: 'Save',
+
+    editGroups: 'Edit groups',
+    editGroupsBody: 'Rename a group, or delete a name you no longer need.',
+    noGroupsYet: 'You have no groups yet.',
+    doneEditing: 'Done',
+    rename: 'Rename',
+    renameAria: 'Rename {name}',
+    deleteGroupAria: 'Delete the group {name}',
+    groupDelNone: 'Delete "{name}"? No kit is in it.',
+    groupDelSome: 'Delete "{name}"? Its {n} kits move to "No group". The kits stay.',
+    groupDelOne: 'Delete "{name}"? Its kit moves to "No group". The kit stays.',
   },
   de: {
     about: 'Info',
@@ -293,6 +304,17 @@ export const STRINGS = {
     newGroupPh: 'Name der neuen Gruppe',
     errGroupName: 'Gib einen Namen für die neue Gruppe ein.',
     save: 'Speichern',
+
+    editGroups: 'Gruppen bearbeiten',
+    editGroupsBody: 'Benenne eine Gruppe um oder lösche einen Namen, den du nicht mehr brauchst.',
+    noGroupsYet: 'Du hast noch keine Gruppen.',
+    doneEditing: 'Fertig',
+    rename: 'Umbenennen',
+    renameAria: 'Umbenennen: {name}',
+    deleteGroupAria: 'Löschen: Gruppe {name}',
+    groupDelNone: '„{name}“ löschen? Darin ist kein Kit.',
+    groupDelSome: '„{name}“ löschen? Die {n} Kits darin kommen zu „Ohne Gruppe“. Die Kits bleiben erhalten.',
+    groupDelOne: '„{name}“ löschen? Das Kit darin kommt zu „Ohne Gruppe“. Es bleibt erhalten.',
   },
 }
 

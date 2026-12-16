@@ -177,6 +177,29 @@ export async function insertKit(row, id = crypto.randomUUID()) {
   return { ...saved, ticks: [], notes: {} }
 }
 
+// A newer version of a kit you have replaces its instructions (4e). Its
+// list, group, ticks and notes stay; its "updated" date moves, because its
+// instructions changed. Sending it twice is harmless: the same text again.
+// fromVersion: the version this phone saw. The server changes the kit only
+// if it still holds that version, so an older file can never overwrite a
+// newer kit updated on another phone. When nothing changed, the kit is read
+// again: holding the new version means an earlier try got through (its
+// answer was lost); anything else is said plainly.
+export async function replaceKit(id, row, fromVersion) {
+  const fields = { title: row.title, kit_version: row.kit_version, source: row.source, language: row.language, content: row.content, updated_at: new Date().toISOString() }
+  try {
+    return await write(signal => supabase.from('workbook_kits').update(fields).eq('id', id).eq('kit_version', fromVersion)
+      .select(KIT_COLUMNS).abortSignal(signal).single())
+  } catch (err) {
+    if (err?.code !== 'PGRST116') throw err
+    const now = await read(signal => supabase.from('workbook_kits').select(KIT_COLUMNS).eq('id', id).abortSignal(signal).maybeSingle())
+    if (now && now.kit_version === row.kit_version) return now
+    const why = new Error(now ? 'Kit changed meanwhile' : 'Kit is gone')
+    why.notice = now ? 'errKitStale' : 'errKitGone'
+    throw why
+  }
+}
+
 // Moving a kit between lists is not a change to its instructions, so its
 // "updated" date is left alone. Fails if the kit is no longer there.
 export async function moveKit(id, list) {

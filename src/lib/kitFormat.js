@@ -23,6 +23,7 @@ const fail = (error, vars) => { throw new KitProblem(error, vars) }
 
 const text = (v) => (typeof v === 'string' ? v.trim() : '')
 // A short value may arrive as a number ("version": 1.2, "key": 1).
+const VERSION_MAX = 20
 const short = (v) => (typeof v === 'number' && Number.isFinite(v) ? String(v) : text(v))
 const texts = (v) => (Array.isArray(v) ? v.map(text).filter(Boolean) : [])
 const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v)
@@ -221,7 +222,11 @@ export function readKit(raw) {
     const kit = { format: KIT_FORMAT, format_version: KIT_FORMAT_VERSION }
     kit.id = short(data.id).toLowerCase() // one kit, however its name is written
     kit.title = text(data.title)
-    kit.version = short(data.version).replace(/^v\s*(?=\d)/i, '') // "v1.2" is kept as 1.2: the app writes the "v" itself
+    // A version written as a bare number is taken as written, so 1.10
+    // stays 1.10 and 2.0 stays 2.0 (the number itself would lose its zeros).
+    const written = typeof data.version === 'number' ? (raw.match(/"version"\s*:\s*(\d[\d.]*)/) || [])[1] : null
+    kit.version = (written || short(data.version)).replace(/^v\s*(?=\d)/i, '') // "v1.2" is kept as 1.2: the app writes the "v" itself
+    if (kit.version.length > VERSION_MAX) fail('errKitHead', { field: 'version' })
     kit.language = short(data.language).toLowerCase()
     if (!kit.id) fail('errKitHead', { field: 'id' })
     if (!kit.title) fail('errKitHead', { field: 'title' })

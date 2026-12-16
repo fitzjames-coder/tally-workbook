@@ -14,12 +14,18 @@ export default function App() {
   const { logOut } = useAuth()
   const { kits, clearNotice } = useKits()
   const [openId, setOpenId] = useState(null) // the kit that is open, or null for the list
+  const [fresh, setFresh] = useState(false)  // that kit was just updated
   const [about, setAbout] = useState(false)  // About lies over whatever is underneath
   const [tab, setTab] = useState('active')
   const [askLock, setAskLock] = useState(false)
   const [showNew, setShowNew] = useState(false) // the New kit screen
   const leaveNew = useCallback(() => { clearNotice(); setShowNew(false); window.scrollTo(0, 0) }, [clearNotice])
-  const doneNew = useCallback(() => { setShowNew(false); setTab('active'); window.scrollTo(0, 0) }, [])
+  // An updated kit opens straight away, so its changes are seen (4e).
+  const doneNew = useCallback((updatedId) => {
+    setShowNew(false)
+    if (typeof updatedId === 'string') { setFresh(true); setOpenId(updatedId) }
+    else { setTab('active'); window.scrollTo(0, 0) }
+  }, [])
 
   // Escape closes the lock check, the same as Cancel.
   useEffect(() => {
@@ -51,7 +57,7 @@ export default function App() {
   if (about) return <About onBack={() => setAbout(false)} />
 
   if (kit) {
-    return <KitView kit={kit} onAbout={() => setAbout(true)} onBack={() => { clearNotice(); setOpenId(null); window.scrollTo(0, 0) }} />
+    return <KitView key={kit.id} kit={kit} fromUpdate={fresh} onAbout={() => setAbout(true)} onBack={() => { clearNotice(); setFresh(false); setOpenId(null); window.scrollTo(0, 0) }} />
   }
 
   return (
@@ -63,7 +69,7 @@ export default function App() {
         <button type="button" className="bar__new" onClick={() => { clearNotice(); setShowNew(true); window.scrollTo(0, 0) }}><IconPlus size={16} /> {t('newKit')}</button>
       </header>
       <main className="body">
-        <KitList tab={tab} onTab={setTab} onOpen={(k) => { clearNotice(); setOpenId(k.id) }} />
+        <KitList tab={tab} onTab={setTab} onOpen={(k) => { clearNotice(); setFresh(false); setOpenId(k.id) }} />
       </main>
       {askLock && (
         <div className="sheet-back" onClick={(e) => { if (e.target === e.currentTarget) setAskLock(false) }}>

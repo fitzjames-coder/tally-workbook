@@ -406,3 +406,47 @@ a { color: var(--deep); }
 .found__label { margin: 0 0 4px; font-size: 0.74rem; font-weight: 700; color: var(--amber); }
 .found__head { display: flex; align-items: center; gap: 8px; margin: 0; }
 .found__facts { margin: 2px 0 12px; font-size: 0.86rem; overflow-wrap: anywhere; }
+
+/* Export and Ask Claude */
+.ask {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  margin: 10px 0 2px;
+  padding: 2px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--navy);
+  background: #fff;
+  color: var(--navy);
+  font-size: 0.88rem;
+  text-align: left;
+}
+.kexport { margin: 0 0 14px; }
+.sheet--tall {
+  max-height: calc(100vh - 28px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+  max-height: calc(100dvh - 28px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+.copybox {
+  margin: 0 0 10px;
+  padding: 8px 10px;
+  max-height: 38vh;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border-radius: 8px;
+  background: var(--cream);
+  color: var(--dark);
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+  font-size: 0.78rem;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  -webkit-user-select: text;
+  user-select: text;
+}
+.copied { display: block; min-height: 0; margin: 0 0 10px; }
+.sheet .notes__label { color: var(--cream); }
+.ask__box { margin: 0 0 10px; overflow-y: auto; }

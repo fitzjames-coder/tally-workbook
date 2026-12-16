@@ -22,6 +22,7 @@ are ignored on import.
 | `language` | yes | Two letters, normally `"en"` or `"de"`. A kit is never translated on its own. |
 | `source` | no | Who wrote it, for example `"Claude Chat"` or `"ChatGPT"`. Shown as "from …". The word `"sample"` belongs to the built-in sample and is dropped. |
 | `group` | no | The group the kit files itself into. |
+| `origin` | no | Where the kit was written, for example `"Claude Chat · project Cyberdeck build · TALLY Workbook build · 16 Dec 2026"`. Shown in the Ask Claude block, so a conversation can tell whether the kit came from it and point to the right one. |
 | `level` | no | `"simple"`, `"concise"` or `"detailed"`. |
 | `summary` | no | What the kit is for, one or two sentences. |
 | `needs` | no | List of things to have ready. Shown as "You need". |
@@ -85,6 +86,6 @@ import but not shown yet; that arrives with the pictures step.
 
 - One kit file is at most 1 MB for now. The real limit is set with the pictures step.
 - Progress counts every line and checkpoint except "only if" lines and "only if" big steps. A kit needs at least one line that counts.
-- Ticks and notes are not part of a kit file. They leave the app through Export.
+- Ticks and notes are not part of a kit file. They leave the app through Export, and one big step at a time through Ask Claude.
 - A work sheet's verification list is not copied into a kit. The checkpoints and Export do that job.
 - Unknown fields are dropped on import. One old name is still read: `cmd` on a line, a single dark box, from before the format was approved.

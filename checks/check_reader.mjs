@@ -1,0 +1,60 @@
+// Tests the kit reader on good and broken kit text. Run after bundling:
+//   npx esbuild src/lib/kitFormat.js --bundle --format=esm --outfile=/tmp/wb/kitFormat.mjs
+//   npx esbuild src/lib/sampleKit.js --bundle --format=esm --outfile=/tmp/wb/sampleKit.mjs
+//   node /home/claude/tools/check_reader.mjs REPO_DIR
+import { readFileSync } from 'fs'
+import { readKit, rowFromKit } from '/tmp/wb/kitFormat.mjs'
+import { SAMPLE_KIT } from '/tmp/wb/sampleKit.mjs'
+const repo = process.argv[2]
+const raw = readFileSync(repo + '/docs/examples/test-corner-fusion-xtool-m2.kit.json', 'utf8')
+const r = readKit(raw)
+console.log('test corner:', r.ok, r.facts, 'kept exactly:', JSON.stringify(r.kit) === JSON.stringify(JSON.parse(raw)))
+const s = readKit(JSON.stringify(SAMPLE_KIT)); console.log('sample:', s.ok, s.facts, 'kept exactly:', JSON.stringify(s.kit) === JSON.stringify(SAMPLE_KIT))
+const row = rowFromKit(r.kit); console.log('row:', row.title, '|', row.kit_version, '|', row.source, '|', row.language, '| content fields', Object.keys(row.content).length)
+const base = JSON.parse(raw)
+const t = (label, change, text) => { const k = structuredClone(base); change && change(k); const out = readKit(text ?? JSON.stringify(k)); console.log(label.padEnd(30), out.ok ? 'OK ' + JSON.stringify(out.facts) : out.error + ' ' + JSON.stringify(out.vars || {})) }
+t('empty', null, '   ')
+t('not json', null, 'hello there')
+t('cut off', null, raw.slice(0, 4000))
+t('other json', null, '{"a":1}')
+t('a list, not a kit', null, '[{"format":"tally-kit"}]')
+t('in a code block with words', null, 'Here is your kit:\n```json\n' + raw + '\n```\nImport it in Workbook.')
+t('braces in the words before', null, 'Here is your kit {as promised}:\n```json\n' + raw + '\n```')
+t('braces in the words after', null, raw + '\nHope {this} helps. Say {more} if you want changes.')
+t('braces before and after', null, 'Note: {braces}\n' + raw + '\nDone {really}.')
+t('format is not the first field', null, JSON.stringify({ phases: base.phases, title: base.title, id: base.id, version: '1.0', language: 'en', format: 'tally-kit' }))
+t('format last, braces in the words', null, 'A {x} ' + JSON.stringify({ phases: base.phases, title: base.title, id: base.id, version: '1.0', language: 'en', format: 'tally-kit' }) + ' B {y}')
+t('a brace inside kit text', k => { k.summary = 'Use the {thk} parameter and a } on its own.' })
+t('cut off, with {} in front', null, 'settings {} ' + raw.slice(0, 4000))
+t('cut off, with a small object in front', null, 'a {"a":1} ' + raw.slice(0, 4000))
+t('30 brace pairs in front', null, '{} '.repeat(30) + raw)
+t('30 open braces in front', null, 'x{ '.repeat(30) + raw)
+t('every big step is only-if', k => { k.phases.forEach(p => { p.only_if = 'ever' }) })
+t('curly quotes', null, '{\u201Cformat\u201D:\u201Ctally-kit\u201D,\u201Cid\u201D:\u201Cx\u201D,\u201Ctitle\u201D:\u201CT\u201D,\u201Cversion\u201D:1.2,\u201Clanguage\u201D:\u201CEN\u201D,\u201Cphases\u201D:[{\u201Ckey\u201D:1,\u201Ctitle\u201D:\u201CA\u201D,\u201Csteps\u201D:[{\u201Ckey\u201D:\u201C1a\u201D,\u201Ctext\u201D:\u201Cdo\u201D}]}]}')
+t('newer format', k => { k.format_version = 2 })
+t('no title', k => { delete k.title })
+t('no id', k => { k.id = '  ' })
+t('bad language', k => { k.language = 'english' })
+t('no phases', k => { k.phases = [] })
+t('phase without title', k => { delete k.phases[2].title })
+t('phase with nothing in it', k => { k.phases[1].steps = []; delete k.phases[1].checkpoint })
+t('step without text', k => { k.phases[3].steps[1].text = '' })
+t('step is not an object', k => { k.phases[3].steps[1] = 'do this' })
+t('same key twice', k => { k.phases[4].steps[2].key = '2c' })
+t('same phase key twice', k => { k.phases[4].key = '1' })
+t('key with a meaning: constructor', k => { k.phases[0].key = 'constructor' })
+t('key __proto__', k => { k.phases[1].steps[0].key = '__proto__' })
+t('key far too long', k => { k.phases[1].steps[0].key = 'this-key-is-much-too-long-for-a-chip' })
+t('key with a space', k => { k.phases[0].checkpoint.key = 'cp 1' })
+t('version written with a v', k => { k.version = 'v1.2' })
+t('checkpoint key clash', k => { k.phases[0].checkpoint.key = '1a' })
+t('table row too short', k => { k.phases[5].table.rows[1].pop() })
+t('too big', null, raw.replace('Calipers', 'x'.repeat(1024 * 1024)))
+t('old cmd box still read', k => { k.phases[2].steps[0] = { key: '3a', text: 'Start', cmd: { label: 'Menu path', text: 'MODIFY' } } })
+const j = readKit(JSON.stringify({ ...base, links: [{ label: 'bad', url: 'javascript:alert(1)' }, { url: 'https://ok.example' }], pictures: { a: { svg: '<script>' }, b: { data: 'data:image/png;base64,AAAA' }, c: { data: 'data:text/html,x' } }, extra: 'dropped', level: 'HUGE' }))
+console.log('filters: links', JSON.stringify(j.kit.links), '| pictures', Object.keys(j.kit.pictures || {}), '| extra kept', 'extra' in j.kit, '| level', j.kit.level)
+
+const claim = readKit(JSON.stringify({ ...base, id: 'Test-Corner-FUSION', source: 'sample' }))
+console.log('claims to be the sample: source kept', 'source' in claim.kit, '| id read as', claim.kit.id)
+
+for (const v of ['v1.2', 'V 3', 'Version 2', 'v', '1.0-beta']) console.log('version', JSON.stringify(v), '->', JSON.stringify(readKit(JSON.stringify({ ...base, version: v })).kit?.version))

@@ -47,3 +47,9 @@ export const IconImport = (p) => (
 export const IconSort = (p) => (
   <Svg {...p}><line x1="4" y1="7" x2="13" y2="7" /><line x1="4" y1="12" x2="10" y2="12" /><line x1="4" y1="17" x2="7" y2="17" /><line x1="18" y1="6" x2="18" y2="18" /><polyline points="15 15 18 18 21 15" /></Svg>
 )
+export const IconCopy = (p) => (
+  <Svg {...p}><rect x="8" y="8" width="12" height="12" rx="2" /><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2" /></Svg>
+)
+export const IconAsk = (p) => (
+  <Svg {...p}><path d="M4 5h16v11H9l-5 4z" /><path d="M10 9a2 2 0 1 1 2.5 1.9c-.3.1-.5.4-.5.7v.4" /><line x1="12" y1="14" x2="12" y2="14.01" /></Svg>
+)

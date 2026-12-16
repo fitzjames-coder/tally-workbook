@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
-import { addSampleKit, deleteKit, isUnreachable, loadKits, moveKit, rememberKits, setTick } from './lib/kits'
+import { deleteKit, insertKit, isUnreachable, loadKits, moveKit, rememberKits, setTick } from './lib/kits'
 
 // The account's kits, held once for the whole app: the list shows them and
 // an open kit ticks and notes on the same copy, so both always agree.
@@ -87,8 +87,10 @@ export function KitsProvider({ children }) {
   const remove = useCallback((kit) =>
     act(kit.id, () => deleteKit(kit.id), (all) => all.filter(k => k.id !== kit.id)), [act])
 
-  const addSample = useCallback(() =>
-    act('new', () => addSampleKit(), (all, row) => [row, ...all]), [act])
+  // row, id: what insertKit takes. Used for the sample kit and for Import.
+  // Asking again with the same id never shows or stores the kit twice.
+  const addKit = useCallback((row, id) =>
+    act('new', () => insertKit(row, id), (all, saved) => [saved, ...all.filter(k => k.id !== saved.id)]), [act])
 
   // A tick shows at once and is sent behind it. If it does not arrive it is
   // taken back and the screen says so.
@@ -127,8 +129,8 @@ export function KitsProvider({ children }) {
 
   const value = useMemo(() => ({
     kits, state, saved, busyId, notice,
-    load, move, remove, addSample, toggleTick, noteSaved, lostConnection, clearNotice, flag,
-  }), [kits, state, saved, busyId, notice, load, move, remove, addSample, toggleTick, noteSaved, lostConnection, clearNotice, flag])
+    load, move, remove, addKit, toggleTick, noteSaved, lostConnection, clearNotice, flag,
+  }), [kits, state, saved, busyId, notice, load, move, remove, addKit, toggleTick, noteSaved, lostConnection, clearNotice, flag])
 
   return <KitsContext.Provider value={value}>{children}</KitsContext.Provider>
 }

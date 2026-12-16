@@ -1,19 +1,28 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useLang } from './lib/i18n'
 import { useKits } from './KitsContext'
-import { dropNoteDraft, isUnreachable, keepNoteDraft, noteDraft, phaseKeys, progressOf, saveNote } from './lib/kits'
+import { countedKeys, dropNoteDraft, isUnreachable, keepNoteDraft, listOf, noteDraft, partsOf, progressOf, saveNote } from './lib/kits'
+import { SAMPLE_SOURCE } from './lib/sampleKit'
+import Rich from './lib/richText'
 import LangStrip from './components/LangStrip'
 import { IconBack } from './components/Icons'
 
-// One open kit. The instructions are read-only: the only things that
-// change here are the ticks and the notes box under each big step.
+// One open kit, laid out from the kit format (docs/kit-format.md).
+// The instructions are read-only: the only things that change here are
+// the ticks and the notes box under each big step.
 
 const NOTE_WAIT_MS = 900 // a note is sent this long after the last keystroke
+const LANG_LABEL = { en: 'langEn', de: 'langDe' }
+const LEVEL_LABEL = { simple: 'levelSimple', concise: 'levelConcise', detailed: 'levelDetailed' }
+const isWebLink = (url) => /^https?:\/\//i.test(url || '')
 
-function PhaseNotes({ kit, phase, number, off }) {
+// slot: this big step's place on the screen. label: what the box is called.
+function PhaseNotes({ kit, phase, slot, label, off }) {
   const { t } = useLang()
   const { noteSaved, lostConnection, flag } = useKits()
-  const onServer = kit.notes?.[phase.key] || ''
+  // Looked up as the kit's own entry only, whatever the big step is called.
+  const kept = Object.prototype.hasOwnProperty.call(kit.notes || {}, phase.key) ? kit.notes[phase.key] : ''
+  const onServer = typeof kept === 'string' ? kept : ''
   // Text typed earlier that never reached the server comes back first.
   const [unsent] = useState(() => noteDraft(kit.id, phase.key))
   const [text, setText] = useState(unsent ?? onServer)
@@ -104,10 +113,10 @@ function PhaseNotes({ kit, phase, number, off }) {
     timer.current = setTimeout(send, NOTE_WAIT_MS)
   }
 
-  const id = 'notes-' + number // one kit is open at a time, so the number is unique
+  const id = 'notes-' + slot // one kit is open at a time, so the place is unique
   return (
     <div className="notes">
-      <label className="notes__label" htmlFor={id}>{t('notesFor', { n: number })}</label>
+      <label className="notes__label" htmlFor={id}>{label}</label>
       <textarea id={id} ref={box} className="notes__box" rows={2} value={text} readOnly={off}
         placeholder={off ? '' : t('notesPlaceholder')} onChange={onChange} onBlur={() => send()} />
       <p className="notes__state" aria-live="polite">
@@ -119,45 +128,122 @@ function PhaseNotes({ kit, phase, number, off }) {
   )
 }
 
-function Phase({ kit, phase, number, count, off }) {
+// The opening part of a kit: where it came from, what it is for, what you
+// need, and anything that holds for the whole kit.
+function KitHead({ kit }) {
+  const { t } = useLang()
+  const c = kit.content || {}
+  const facts = [
+    kit.source === SAMPLE_SOURCE ? t('sourceSample') : kit.source ? t('fromSource', { source: kit.source }) : null,
+    LANG_LABEL[kit.language] ? t(LANG_LABEL[kit.language]) : null,
+    LEVEL_LABEL[c.level] ? t(LEVEL_LABEL[c.level]) : null,
+  ].filter(Boolean).join(' · ')
+  const needs = listOf(c.needs)
+  const notes = listOf(c.notes)
+  if (!facts && !c.summary && needs.length === 0 && notes.length === 0 && !c.watch && !c.stop) return null
+  return (
+    <section className="khead" aria-label={kit.title}>
+      {facts && <p className="khead__facts">{facts}</p>}
+      {c.summary && <p className="khead__sum"><Rich text={c.summary} /></p>}
+      {needs.length > 0 && (
+        <>
+          <h2 className="khead__label">{t('youNeed')}</h2>
+          <ul>{needs.map((line, i) => <li key={i}><Rich text={line} /></li>)}</ul>
+        </>
+      )}
+      {notes.length > 0 && (
+        <>
+          <h2 className="khead__label">{t('kitNotes')}</h2>
+          <ul>{notes.map((line, i) => <li key={i}><Rich text={line} /></li>)}</ul>
+        </>
+      )}
+      {c.watch && <p className="band band--amber"><b>{t('watchOut')}</b>{' '}<Rich text={c.watch} /></p>}
+      {c.stop && <p className="band band--red"><b>{t('stop')}</b>{' '}<Rich text={c.stop} /></p>}
+    </section>
+  )
+}
+
+// slot:   this big step's place on the screen, counted from 0
+// number: its place among the big steps that count, from 1; null for an
+//         "only if" big step, which can be ticked but counts nothing
+function Phase({ kit, phase, slot, number, count, off }) {
   const { t } = useLang()
   const { toggleTick } = useKits()
   const ticked = new Set(kit.ticks)
-  const keys = phaseKeys(phase)
-  const done = keys.filter(k => ticked.has(k)).length
-  const label = t('stepOf', { n: number, m: count }) + (phase.tool ? ' · ' + phase.tool : '')
+  const optional = number === null
+  const counted = countedKeys(phase)
+  const done = counted.filter(k => ticked.has(k)).length
+  const lead = optional ? t('onlyIf', { what: phase.only_if }) : t('stepOf', { n: number, m: count })
+  const label = lead + (phase.tool ? ' · ' + phase.tool : '')
+  const name = optional ? phase.key : number // what its checkpoint and its notes box call it
 
   return (
-    <section className={'phase phase--' + ((number - 1) % 3)} id={'phase-' + number} aria-label={label}>
+    <section className={'phase ' + (optional ? 'phase--opt' : 'phase--' + ((number - 1) % 3))}
+      id={optional ? 'phase-opt-' + slot : 'phase-' + number} aria-label={label}>
       <header className="phase__head">
         <div className="phase__names">
           <p className="phase__label">{label}</p>
           <h2 className="phase__title">{phase.title}</h2>
         </div>
-        {keys.length > 0 && <span className="phase__count">{done}/{keys.length}</span>}
+        {optional && <span className="phase__count">{t('notCounted')}</span>}
+        {!optional && counted.length > 0 && <span className="phase__count">{done}/{counted.length}</span>}
       </header>
       <div className="phase__body">
-        {(phase.steps || []).map(step => (
-          <div key={step.key} className="step">
-            <label className="step__row">
-              <input type="checkbox" className="tick" checked={ticked.has(step.key)} disabled={off}
-                onChange={() => toggleTick(kit.id, step.key)} />
-              <span className="chip">{step.key}</span>
-              <span className="step__text">{step.text}</span>
-            </label>
-            {step.cmd && <p className="cmd"><b>{step.cmd.label}</b>{' '}{step.cmd.text}</p>}
+        {(phase.input || phase.output) && (
+          <p className="phase__io">
+            {phase.input && <span><b>{t('input')}:</b> <Rich text={phase.input} /></span>}
+            {phase.output && <span><b>{t('output')}:</b> <Rich text={phase.output} /></span>}
+          </p>
+        )}
+        {phase.intro && <p className="phase__intro"><Rich text={phase.intro} /></p>}
+        {partsOf(phase.steps).map(step => {
+          const boxes = Array.isArray(step.boxes) ? step.boxes : step.cmd ? [step.cmd] : [] // cmd: kits saved before the format was ruled
+          return (
+            <div key={step.key} className="step">
+              <label className="step__row">
+                <input type="checkbox" className={'tick' + (step.only_if ? ' tick--opt' : '')} checked={ticked.has(step.key)} disabled={off}
+                  onChange={() => toggleTick(kit.id, step.key)} />
+                <span className="chip">{step.key}</span>
+                <span className="step__text">
+                  {step.only_if && <span className="iftag">{t('onlyIf', { what: step.only_if })}</span>}
+                  <Rich text={step.text} />
+                </span>
+              </label>
+              {boxes.map((box, i) => <p key={i} className="cmd">{box.label && <b>{box.label}</b>}{' '}{box.text}</p>)}
+            </div>
+          )
+        })}
+        {phase.table && (
+          <div className="ktable">
+            {listOf(phase.table.rows).map((row, r) => (
+              <p key={r} className="ktable__row">
+                <b><Rich text={listOf(row)[0]} /></b>
+                {listOf(row).slice(1).map((cell, c) => cell && (
+                  <span key={c}><i>{listOf(phase.table.head)[c + 1]}:</i> <Rich text={cell} /></span>
+                ))}
+              </p>
+            ))}
           </div>
-        ))}
+        )}
         {phase.checkpoint && (
           <label className="band band--green">
             <input type="checkbox" className="tick tick--light" checked={ticked.has(phase.checkpoint.key)} disabled={off}
               onChange={() => toggleTick(kit.id, phase.checkpoint.key)} />
-            <span><b>{t('checkpoint', { n: number })}</b>{' '}{phase.checkpoint.text}</span>
+            <span>
+              <b>{t('checkpoint', { n: name })}</b>{' '}<Rich text={phase.checkpoint.text} />
+              {listOf(phase.checkpoint.items).length > 0 && (
+                <span className="band__items" role="list">
+                  {listOf(phase.checkpoint.items).map((item, i) => <span key={i} className="band__item" role="listitem"><Rich text={item} /></span>)}
+                </span>
+              )}
+            </span>
           </label>
         )}
-        {phase.watch && <p className="band band--amber"><b>{t('watchOut')}</b>{' '}{phase.watch}</p>}
-        {phase.stop && <p className="band band--red"><b>{t('stop')}</b>{' '}{phase.stop}</p>}
-        <PhaseNotes kit={kit} phase={phase} number={number} off={off} />
+        {phase.watch && <p className="band band--amber"><b>{t('watchOut')}</b>{' '}<Rich text={phase.watch} /></p>}
+        {phase.stop && <p className="band band--red"><b>{t('stop')}</b>{' '}<Rich text={phase.stop} /></p>}
+        {phase.note && <p className="band band--note"><b>{t('note')}</b>{' '}<Rich text={phase.note} /></p>}
+        <PhaseNotes kit={kit} phase={phase} slot={slot} off={off}
+          label={optional ? t('notesForTitle', { title: phase.title }) : t('notesFor', { n: number })} />
       </div>
     </section>
   )
@@ -166,7 +252,12 @@ function Phase({ kit, phase, number, count, off }) {
 export default function KitView({ kit, onBack, onAbout }) {
   const { t } = useLang()
   const { saved, notice, load } = useKits()
-  const phases = kit.content?.phases || []
+  const phases = partsOf(kit.content?.phases)
+  const links = partsOf(kit.content?.links).filter(l => isWebLink(l.url))
+  // Big steps that count are numbered 1, 2, 3; "only if" ones get no number.
+  const count = phases.filter(p => !p.only_if).length
+  let counter = 0
+  const numbers = phases.map(p => (p.only_if ? null : ++counter))
 
   // Opens at the big step you are on, not at the top every time.
   const startAt = useRef(progressOf(kit).current)
@@ -186,9 +277,16 @@ export default function KitView({ kit, onBack, onAbout }) {
       <main className="body">
         {saved && <p className="note" role="status">{t('offlineKit')} <button type="button" className="note__btn" onClick={() => load(true)}>{t('retry')}</button></p>}
         {notice && <p className="note note--red" role="alert">{t(notice)}</p>}
+        <KitHead kit={kit} />
         {phases.map((phase, i) => (
-          <Phase key={phase.key} kit={kit} phase={phase} number={i + 1} count={phases.length} off={saved} />
+          <Phase key={phase.key} kit={kit} phase={phase} slot={i} number={numbers[i]} count={count} off={saved} />
         ))}
+        {links.length > 0 && (
+          <section className="card sources" aria-labelledby="sources-title">
+            <h2 className="card__title" id="sources-title">{t('sources')}</h2>
+            <ul>{links.map((link, i) => <li key={i}><a href={link.url} target="_blank" rel="noopener noreferrer">{link.label || link.url}</a></li>)}</ul>
+          </section>
+        )}
       </main>
     </div>
   )

@@ -52,19 +52,19 @@ function KitCard({ kit, busy, onOpen, onMove, onAskDelete }) {
   )
 }
 
-export default function KitList({ tab, onTab, onOpen, showNew, onCloseNew }) {
+export default function KitList({ tab, onTab, onOpen }) {
   const { t } = useLang()
-  const { kits, state, saved, busyId, notice, load, move, remove, addSample } = useKits()
+  const { kits, state, saved, busyId, notice, load, move, remove } = useKits()
   const [askDelete, setAskDelete] = useState(null)
 
-  // Escape closes whichever check or sheet is open, the same as Cancel.
-  const sheetOpen = showNew || askDelete !== null
+  // Escape closes the delete check, the same as Cancel.
+  const asking = askDelete !== null
   useEffect(() => {
-    if (!sheetOpen) return undefined
-    const onKey = (e) => { if (e.key === 'Escape') { setAskDelete(null); onCloseNew() } }
+    if (!asking) return undefined
+    const onKey = (e) => { if (e.key === 'Escape') setAskDelete(null) }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [sheetOpen, onCloseNew])
+  }, [asking])
 
   function confirmDelete() {
     const kit = askDelete
@@ -72,15 +72,8 @@ export default function KitList({ tab, onTab, onOpen, showNew, onCloseNew }) {
     remove(kit)
   }
 
-  async function onAddSample() {
-    const ok = await addSample()
-    if (ok) onTab('active')
-    onCloseNew()
-  }
-
   const count = (list) => kits.filter(k => k.list === list).length
   const shown = kits.filter(k => k.list === tab)
-  const haveSample = kits.some(k => k.source === SAMPLE_SOURCE)
   const locked = saved || busyId !== null // no changes while offline or while one is being saved
 
   return (
@@ -123,19 +116,6 @@ export default function KitList({ tab, onTab, onOpen, showNew, onCloseNew }) {
             <div className="sheet__row">
               <button type="button" className="btn btn--cream" autoFocus onClick={() => setAskDelete(null)}>{t('cancel')}</button>
               <button type="button" className="btn btn--red" onClick={confirmDelete}>{t('del')}</button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {showNew && (
-        <div className="sheet-back" onClick={(e) => { if (e.target === e.currentTarget) onCloseNew() }}>
-          <div className="sheet" role="dialog" aria-modal="true" aria-labelledby="new-title">
-            <p className="sheet__title" id="new-title">{t('sampleTitle')}</p>
-            <p className="sheet__body">{haveSample ? t('sampleHave') : t('sampleBody')}</p>
-            <div className="sheet__row">
-              <button type="button" className="btn btn--cream" autoFocus onClick={onCloseNew}>{haveSample ? t('close') : t('cancel')}</button>
-              {!haveSample && <button type="button" className="btn btn--amber" disabled={locked || state !== 'ready'} onClick={onAddSample}>{t('sampleAdd')}</button>}
             </div>
           </div>
         </div>

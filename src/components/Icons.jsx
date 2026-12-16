@@ -35,3 +35,12 @@ export const IconRestore = (p) => (
 export const IconTrash = (p) => (
   <Svg {...p}><line x1="4" y1="7" x2="20" y2="7" /><path d="M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12" /><path d="M9 7V4h6v3" /></Svg>
 )
+export const IconPaste = (p) => (
+  <Svg {...p}><rect x="6" y="5" width="12" height="16" rx="2" /><path d="M9 5V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v1" /><line x1="9" y1="11" x2="15" y2="11" /><line x1="9" y1="15" x2="13" y2="15" /></Svg>
+)
+export const IconFile = (p) => (
+  <Svg {...p}><path d="M7 3h7l4 4v12a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z" /><polyline points="14 3 14 7 18 7" /></Svg>
+)
+export const IconImport = (p) => (
+  <Svg {...p}><path d="M5 15v4a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-4" /><line x1="12" y1="3" x2="12" y2="15" /><polyline points="8 11 12 15 16 11" /></Svg>
+)

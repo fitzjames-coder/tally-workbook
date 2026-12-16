@@ -1,0 +1,189 @@
+{
+  "format": "tally-kit",
+  "format_version": 1,
+  "id": "test-corner-fusion-xtool-m2",
+  "title": "Test corner: Fusion to xTool M2",
+  "version": "1.0",
+  "language": "en",
+  "source": "Claude Chat",
+  "group": "Laser test corner",
+  "level": "detailed",
+  "summary": "One finger-jointed corner goes from a Fusion design to two cut plywood parts on the M2. Once it fits, the same route carries any panel you design, including the TALLY DECK case.",
+  "needs": [
+    "Fusion on the Mac, signed in",
+    "xTool Studio, with the M2 and its 10 W laser module connected",
+    "One scrap of 3 mm plywood, at least 100 x 80 mm",
+    "Calipers"
+  ],
+  "notes": [
+    "Material is 3 mm basswood plywood. Any thin plywood works; the measured thickness drives the design.",
+    "Claude has not run the Box Joint add-in. Its dialog fields are not documented on the pages read, so Step 3 asks for a screenshot.",
+    "Save both DXF files in a new folder: `Documents/Laser/test-corner/`.",
+    "Sources were opened on 14 December 2026. The Box Joint dialog and the cut itself are untested by Claude."
+  ],
+  "stop": "If a checkpoint fails, stop there and report what you see. Do not push on to the next step.",
+  "phases": [
+    {
+      "key": "1",
+      "title": "Install the Box Joint add-in",
+      "tool": "Autodesk App Store, Fusion",
+      "input": "Autodesk sign-in",
+      "output": "Box Joint command in Fusion",
+      "intro": "Box Joint is a free Fusion add-in by Mark Suska that turns two touching panels into a finger joint ([App Store listing](https://marketplace.autodesk.com/apps/1340aa84-2f3f-47f9-95f2-72c26e535618), [README](https://github.com/EvilHacker/BoxJoint)).",
+      "steps": [
+        { "key": "1a", "text": "Quit Fusion." },
+        { "key": "1b", "text": "On the Mac, open the App Store listing above, sign in with your Autodesk ID, download the Mac installer and run it." },
+        { "key": "1c", "text": "Open Fusion. Go to the DESIGN workspace, SOLID tab, MODIFY panel. Box Joint is listed there." },
+        { "key": "1d", "only_if": "Box Joint is not listed", "text": "UTILITIES tab, ADD-INS, Scripts and Add-Ins (Shift+S), Add-Ins tab, select BoxJoint, click Run, and tick Run on Startup." }
+      ],
+      "checkpoint": { "key": "cp1", "text": "Box Joint shows in the MODIFY panel." },
+      "stop": "If the installer fails or 1d shows no BoxJoint entry, stop and report."
+    },
+    {
+      "key": "2",
+      "title": "Model the two panels",
+      "tool": "Fusion",
+      "input": "Measured plywood thickness",
+      "output": "Design `test-corner` with bodies `Panel A` and `Panel B`",
+      "intro": "The add-in wants plain butt joints: the two bodies touch on a flat face and do not overlap ([README](https://github.com/EvilHacker/BoxJoint)). Panel A lies flat; Panel B stands on it along one long edge.",
+      "picture": "panels",
+      "steps": [
+        { "key": "2a", "text": "Start a new design and save it as `test-corner`." },
+        { "key": "2b", "text": "Measure the plywood with calipers in three places and average the readings." },
+        {
+          "key": "2c",
+          "text": "Add one user parameter.",
+          "boxes": [
+            { "label": "Menu path", "text": "MODIFY ▸ Change Parameters ▸ User Parameters" },
+            { "label": "Enter", "text": "name thk · unit mm · value = your measured thickness" }
+          ]
+        },
+        { "key": "2d", "text": "Panel A: sketch on the XY plane. Draw a rectangle from the origin, 60 mm along X and 40 mm along Y. Finish the sketch. Extrude by `thk`, Operation: New Body. Rename the body `Panel A`." },
+        { "key": "2e", "text": "Panel B: sketch on the top face of Panel A. Draw a rectangle from the same origin corner, 60 mm along X and `thk` along Y. Finish the sketch. Extrude 40 mm upward, Operation: New Body. Rename the body `Panel B`." }
+      ],
+      "checkpoint": { "key": "cp2", "text": "The Browser lists two bodies. Panel B stands on Panel A along the 60 mm edge, flush with A's outer edge." },
+      "watch": "In 2e the operation must be New Body. Join would merge the two panels into one and leave nothing to joint."
+    },
+    {
+      "key": "3",
+      "title": "Add the finger joint",
+      "tool": "Fusion",
+      "input": "Two touching bodies",
+      "output": "One Box Joint feature in the timeline",
+      "intro": "One command joints every pair of selected bodies that touch, and the result stays editable in the timeline ([README](https://github.com/EvilHacker/BoxJoint)).",
+      "steps": [
+        { "key": "3a", "text": "Start the command.", "boxes": [ { "label": "Menu path", "text": "MODIFY ▸ Box Joint" } ] },
+        { "key": "3b", "text": "Select the outside face of each panel: the underside of Panel A, and the large face of Panel B that is flush with A's outer edge." },
+        { "key": "3c", "text": "Before clicking OK, screenshot the dialog and send it to Claude. The field names are not documented on the pages read; the listing only mentions clearance in two directions, axial and lateral." },
+        { "key": "3d", "text": "Run 1 settings: leave the clearances at their defaults. If the dialog has a tool diameter or corner radius field, enter the smallest value it accepts and write that value down." },
+        { "key": "3e", "text": "Click OK. To change it later, right-click the Box Joint feature in the timeline and choose Edit Feature." }
+      ],
+      "checkpoint": {
+        "key": "cp3",
+        "text": "All three must hold:",
+        "items": [
+          "Fingers alternate along the 60 mm edge on both panels.",
+          "Every finger and slot runs the full thickness of its panel.",
+          "INSPECT, Interference, select both bodies, Compute: no interference is reported ([Autodesk help](https://help.autodesk.com/cloudhelp/ENU/Fusion-Model/files/GUID-A6629113-B137-4EDE-B3B2-C9F1F3BA83D1.htm))."
+        ]
+      },
+      "stop": "A laser only cuts through, so a shallow pocket anywhere means stop and use the hand method at the end of this kit.",
+      "note": "The add-in was designed for CNC routers, so inside corners come out rounded. That is expected and a laser cuts it without trouble."
+    },
+    {
+      "key": "4",
+      "title": "Export each panel as DXF",
+      "tool": "Fusion",
+      "input": "One sketch per panel",
+      "output": "`tc_panel_a.dxf`, `tc_panel_b.dxf`",
+      "intro": "Each panel leaves Fusion as the outline of its large face. The export sits on the sketch's right-click menu, which is also the route the free personal license allows ([Autodesk help](https://help.autodesk.com/cloudhelp/ENU/Fusion-Sketch/files/GUID-BC1A5C26-F7DC-499B-8411-5C191784BA3D.htm), [license note](https://www.autodesk.com/products/fusion-360/blog/changes-to-fusion-360-for-personal-use/)).",
+      "steps": [
+        { "key": "4a", "text": "Create Sketch and click the underside of Panel A. Fusion projects the face outline into the sketch on its own. Finish the sketch and rename it `dxf_panel_a`." },
+        { "key": "4b", "text": "In the Browser, right-click `dxf_panel_a` and choose Export DXF. Older builds call it Save As DXF. Keep the units in mm.", "boxes": [ { "label": "Save as", "text": "Documents/Laser/test-corner/tc_panel_a.dxf" } ] },
+        { "key": "4c", "text": "Create Sketch on the large outside face of Panel B. Finish it and rename it `dxf_panel_b`." },
+        { "key": "4d", "text": "Right-click `dxf_panel_b`, Export DXF, mm.", "boxes": [ { "label": "Save as", "text": "Documents/Laser/test-corner/tc_panel_b.dxf" } ] }
+      ],
+      "checkpoint": { "key": "cp4", "text": "Both files are in `Documents/Laser/test-corner/`." },
+      "watch": "Do not use File, Export for DXF; that route is not in the free license."
+    },
+    {
+      "key": "5",
+      "title": "Import and cut in xTool Studio",
+      "tool": "xTool Studio, M2",
+      "input": "Two DXF files, one 20 mm square",
+      "output": "Three cut parts, project `test-corner`",
+      "intro": "xTool Studio plays the slicer: it takes the two DXF files, assigns the cut, and drives the M2. Labels below follow xTool's own M2 guide ([flat-surface steps](https://support.xtool.com/article/3366), [vector import](https://support.xtool.com/article/2520)).",
+      "steps": [
+        { "key": "5a", "text": "Open xTool Studio, create a new project, and connect the M2 with the 10 W laser module installed." },
+        { "key": "5b", "text": "In the right panel select Lasering on flat surface. Under Mode pick your material and click Apply. Studio fills in laser settings for xTool-brand material; other plywood may need manual values." },
+        { "key": "5c", "text": "Lift the plywood on the four magnetic fixtures so smoke can escape underneath. Centre it on the baseplate, leave the four camera viewfinder points uncovered, and close the lid." },
+        { "key": "5d", "text": "Click Refresh background, then the distance measurement icon, and pick a point on the plywood." },
+        { "key": "5e", "text": "In the left toolbar click Upload and choose `tc_panel_a.dxf`. Repeat for `tc_panel_b.dxf`." },
+        { "key": "5f", "text": "Size check: select each panel. Its width must read 60 mm. If not, open Settings, Import Setting, set the DXF units to mm, and import again." },
+        { "key": "5g", "text": "Draw one 20 x 20 mm square with the rectangle tool. This is the kerf test piece." },
+        { "key": "5h", "text": "Place the three shapes on the plywood image, at least 3 mm apart and clear of the fixtures." },
+        { "key": "5i", "text": "Select all three shapes. In the right panel set the processing type to Cut. Write down the power, speed and pass values shown." },
+        { "key": "5j", "text": "Bottom right: click Process, check the accessories list, click Start, then press the button on the M2." },
+        { "key": "5k", "text": "Run your fume extraction and stay with the machine until it finishes." },
+        { "key": "5l", "text": "Save the project as `test-corner`." }
+      ],
+      "checkpoint": { "key": "cp5", "text": "All three parts lift out without forcing." },
+      "watch": "If a part is still attached, leave the plywood exactly where it is, add one pass, and run again. If any line looks cut twice, the DXF holds duplicate lines; report it."
+    },
+    {
+      "key": "6",
+      "title": "Fit check and kerf",
+      "tool": "Bench",
+      "input": "Parts, calipers",
+      "output": "Kerf value and fit verdict",
+      "intro": "Two numbers come out of this step: the kerf of your laser in this plywood, and whether the default joint fits.",
+      "steps": [
+        { "key": "6a", "text": "Measure the 20 mm square across X and across Y. Kerf = 20.00 mm minus the average reading. Write it down." },
+        { "key": "6b", "text": "Push Panel B's fingers into Panel A at a right angle, by hand only." },
+        { "key": "6c", "text": "Read the verdict from the table." },
+        { "key": "6d", "text": "Report to Claude: kerf value, verdict, the cut settings from 5i, the dialog screenshot from 3c, and one photo of the joint." }
+      ],
+      "table": {
+        "head": ["What happens", "Meaning", "Change for run 2"],
+        "rows": [
+          ["Slides in with light pressure and holds its own weight", "Good fit", "None. The pipeline is proven."],
+          ["Drops in and falls apart", "Too loose", "Lower the lateral clearance in the Box Joint feature, export again, cut again. If it is already 0, report it."],
+          ["Will not go in by hand", "Too tight", "Raise the lateral clearance by 0.05 mm, export again, cut again."]
+        ]
+      },
+      "note": "A loose first fit is the likely result. The model is exact, and the laser then removes its kerf from every edge."
+    },
+    {
+      "key": "F",
+      "title": "Hand method",
+      "only_if": "Step 3 fails",
+      "tool": "Fusion",
+      "intro": "The same joint can be made with built-in commands: let the panels overlap by one thickness, notch one, and cut the other with it ([Combine help](https://help.autodesk.com/cloudhelp/ENU/Fusion-Model/files/SLD-COMBINE.htm)).",
+      "steps": [
+        { "key": "F1", "text": "Delete the Box Joint feature from the timeline if one exists." },
+        { "key": "F2", "text": "MODIFY, Offset Face. Click the bottom face of Panel B and pull it down by `thk`. Panel B now overlaps Panel A along the 60 mm edge." },
+        { "key": "F3", "text": "Sketch on the underside of Panel A. Draw two rectangles inside the overlap strip: one from 12 to 24 mm along the edge, one from 36 to 48 mm, each `thk` deep. Finish the sketch." },
+        { "key": "F4", "text": "Extrude both rectangles through Panel A, Operation: Cut. Under Objects To Cut, tick Panel A only." },
+        { "key": "F5", "text": "MODIFY, Combine. Target Body: Panel B. Tool Bodies: Panel A. Operation: Cut. Tick Keep Tools." },
+        { "key": "F6", "text": "Run Checkpoint 3 again, then continue at Step 4." }
+      ],
+      "note": "Panel A ends with three fingers and Panel B with the two that fill the gaps. Corners are square in this version."
+    }
+  ],
+  "pictures": {
+    "panels": {
+      "alt": "Panel A lies flat. Panel B stands on it along the 60 mm edge. Not to scale.",
+      "svg": "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 340 215' font-family='sans-serif' font-size='13' fill='#163973'><polygon points='100,145 280,145 228,175 48,175' fill='#F5E8D8' stroke='#163973' stroke-width='1.5'/><polygon points='48,175 228,175 228,190 48,190' fill='#e6d6c0' stroke='#163973' stroke-width='1.5'/><polygon points='280,145 228,175 228,190 280,160' fill='#d9c7ae' stroke='#163973' stroke-width='1.5'/><polygon points='100,25 280,25 273.5,28.75 93.5,28.75' fill='#f6b85a' stroke='#163973' stroke-width='1.5'/><polygon points='280,145 280,25 273.5,28.75 273.5,148.75' fill='#d9860f' stroke='#163973' stroke-width='1.5'/><polygon points='93.5,148.75 273.5,148.75 273.5,28.75 93.5,28.75' fill='#F09A1F' stroke='#163973' stroke-width='1.5'/><text x='183.5' y='92' text-anchor='middle' font-size='14' font-weight='500'>Panel B</text><text x='160' y='167' text-anchor='middle'>Panel A</text><text x='138' y='207' text-anchor='middle'>60 mm</text><text x='266' y='190'>40 mm</text><text x='288' y='90'>40 mm</text><text x='20' y='187'>thk</text><text x='62' y='24'>thk</text></svg>"
+    }
+  },
+  "links": [
+    { "label": "Box Joint, Autodesk App Store", "url": "https://marketplace.autodesk.com/apps/1340aa84-2f3f-47f9-95f2-72c26e535618" },
+    { "label": "Box Joint README, GitHub", "url": "https://github.com/EvilHacker/BoxJoint" },
+    { "label": "Export sketch as DXF, Autodesk help", "url": "https://help.autodesk.com/cloudhelp/ENU/Fusion-Sketch/files/GUID-BC1A5C26-F7DC-499B-8411-5C191784BA3D.htm" },
+    { "label": "Fusion for personal use changes, Autodesk", "url": "https://www.autodesk.com/products/fusion-360/blog/changes-to-fusion-360-for-personal-use/" },
+    { "label": "Combine solid bodies, Autodesk help", "url": "https://help.autodesk.com/cloudhelp/ENU/Fusion-Model/files/SLD-COMBINE.htm" },
+    { "label": "Interference reference, Autodesk help", "url": "https://help.autodesk.com/cloudhelp/ENU/Fusion-Model/files/GUID-A6629113-B137-4EDE-B3B2-C9F1F3BA83D1.htm" },
+    { "label": "Process on Flat Surface with xTool M2, xTool support", "url": "https://support.xtool.com/article/3366" },
+    { "label": "Import and Parse Vectors, xTool support", "url": "https://support.xtool.com/article/2520" }
+  ]
+}

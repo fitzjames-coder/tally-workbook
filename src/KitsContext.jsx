@@ -1,0 +1,134 @@
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
+import { addSampleKit, deleteKit, isUnreachable, loadKits, moveKit, rememberKits, setTick } from './lib/kits'
+
+// The account's kits, held once for the whole app: the list shows them and
+// an open kit ticks and notes on the same copy, so both always agree.
+
+const KitsContext = createContext(null)
+export function useKits() {
+  return useContext(KitsContext)
+}
+
+export function KitsProvider({ children }) {
+  const [kits, setKits] = useState([])
+  const [state, setState] = useState('loading') // loading | ready | error
+  const [saved, setSaved] = useState(false)     // true: no connection, showing this device's copy, read-only
+  const [busyId, setBusyId] = useState(null)    // a list action is being saved
+  const [notice, setNotice] = useState(null)    // a key of the strings table
+  const latest = useRef([])        // the kits as they stand now, for work that finishes later
+  const loadNo = useRef(0)         // only the newest load may fill the list
+  const offline = useRef(false)    // mirrors `saved` for callbacks
+  const ticking = useRef(new Set()) // lines whose tick is on its way to the server
+
+  const show = useCallback((next) => { latest.current = next; setKits(next) }, [])
+  const keep = useCallback((next) => { show(next); rememberKits(next) }, [show])
+  const setOffline = useCallback((value) => { offline.current = value; setSaved(value) }, [])
+
+  // quiet: re-read without swapping the screen for "Loading…", and keep
+  // what is on screen if the re-read fails. Never rejects.
+  const load = useCallback(async (quiet = false) => {
+    const mine = ++loadNo.current
+    if (!quiet) { setState('loading'); setNotice(null) }
+    try {
+      const { kits: list, saved: fromDevice } = await loadKits()
+      if (loadNo.current !== mine) return
+      if (offline.current && !fromDevice) setNotice(null) // back online: an old "not saved" no longer applies
+      show(list)
+      setOffline(fromDevice)
+      setState('ready')
+    } catch {
+      if (loadNo.current === mine && !quiet) setState('error')
+    }
+  }, [show, setOffline])
+
+  useEffect(() => {
+    load()
+    return () => { loadNo.current += 1 } // a load still on its way is dropped
+  }, [load])
+
+  // While the saved copy is on screen, look again by itself: as soon as the
+  // connection is back or the app returns to the front, and every few
+  // seconds besides, because a phone does not always say when it is back.
+  useEffect(() => {
+    if (!saved) return undefined
+    const again = () => { if (document.visibilityState === 'visible') load(true) }
+    window.addEventListener('online', again)
+    document.addEventListener('visibilitychange', again)
+    const soon = setTimeout(again, 3000)
+    const every = setInterval(again, 15000)
+    return () => {
+      window.removeEventListener('online', again)
+      document.removeEventListener('visibilitychange', again)
+      clearTimeout(soon)
+      clearInterval(every)
+    }
+  }, [saved, load])
+
+  // List actions go one at a time: everything is switched off until this settles.
+  const act = useCallback(async (id, work, change) => {
+    setNotice(null)
+    setBusyId(id)
+    try {
+      const result = await work()
+      keep(change(latest.current, result))
+      return true
+    } catch {
+      setNotice('errSave')
+      await load(true) // show what the server really holds
+      return false
+    } finally {
+      setBusyId(null)
+    }
+  }, [keep, load])
+
+  const move = useCallback((kit, list) =>
+    act(kit.id, () => moveKit(kit.id, list), (all) => all.map(k => (k.id === kit.id ? { ...k, list } : k))), [act])
+
+  const remove = useCallback((kit) =>
+    act(kit.id, () => deleteKit(kit.id), (all) => all.filter(k => k.id !== kit.id)), [act])
+
+  const addSample = useCallback(() =>
+    act('new', () => addSampleKit(), (all, row) => [row, ...all]), [act])
+
+  // A tick shows at once and is sent behind it. If it does not arrive it is
+  // taken back and the screen says so.
+  const toggleTick = useCallback(async (kitId, stepKey) => {
+    const mark = kitId + '|' + stepKey
+    if (offline.current || ticking.current.has(mark)) return
+    const kit = latest.current.find(k => k.id === kitId)
+    if (!kit) return
+    const on = !kit.ticks.includes(stepKey)
+    const put = (want) => keep(latest.current.map(k => (k.id !== kitId ? k : {
+      ...k,
+      ticks: want ? [...k.ticks.filter(x => x !== stepKey), stepKey] : k.ticks.filter(x => x !== stepKey),
+    })))
+    ticking.current.add(mark)
+    setNotice(null)
+    put(on)
+    try {
+      await setTick(kitId, stepKey, on)
+    } catch (err) {
+      put(!on)
+      setNotice('errSave')
+      if (isUnreachable(err)) setOffline(true)
+    } finally {
+      ticking.current.delete(mark)
+    }
+  }, [keep, setOffline])
+
+  // Called by an open kit once a note has reached the server.
+  const noteSaved = useCallback((kitId, phaseKey, body) => {
+    keep(latest.current.map(k => (k.id !== kitId ? k : { ...k, notes: { ...k.notes, [phaseKey]: body } })))
+  }, [keep])
+
+  const lostConnection = useCallback(() => setOffline(true), [setOffline])
+  const clearNotice = useCallback(() => setNotice(null), [])
+  const flag = useCallback((key) => setNotice(key), [])
+
+  const value = useMemo(() => ({
+    kits, state, saved, busyId, notice,
+    load, move, remove, addSample, toggleTick, noteSaved, lostConnection, clearNotice, flag,
+  }), [kits, state, saved, busyId, notice, load, move, remove, addSample, toggleTick, noteSaved, lostConnection, clearNotice, flag])
+
+  return <KitsContext.Provider value={value}>{children}</KitsContext.Provider>
+}

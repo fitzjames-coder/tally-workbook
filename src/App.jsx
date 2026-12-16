@@ -1,15 +1,20 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useLang } from './lib/i18n'
 import { useAuth } from './AuthGate'
+import { useKits } from './KitsContext'
 import LangStrip from './components/LangStrip'
 import { IconLock, IconPlus } from './components/Icons'
 import About from './About'
 import KitList from './KitList'
+import KitView from './KitView'
 
 export default function App() {
   const { t } = useLang()
   const { logOut } = useAuth()
-  const [view, setView] = useState('home') // home | about
+  const { kits, clearNotice } = useKits()
+  const [openId, setOpenId] = useState(null) // the kit that is open, or null for the list
+  const [about, setAbout] = useState(false)  // About lies over whatever is underneath
+  const [tab, setTab] = useState('active')
   const [askLock, setAskLock] = useState(false)
   const [showNew, setShowNew] = useState(false)
   const closeNew = useCallback(() => setShowNew(false), [])
@@ -22,18 +27,29 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKey)
   }, [askLock])
 
-  if (view === 'about') return <About onBack={() => setView('home')} />
+  // A kit that is gone (deleted on another device) falls back to the list.
+  const kit = openId ? kits.find(k => k.id === openId) : null
+  useEffect(() => {
+    if (openId && !kit) setOpenId(null)
+  }, [openId, kit])
+
+  if (about) return <About onBack={() => setAbout(false)} />
+
+  if (kit) {
+    return <KitView kit={kit} onAbout={() => setAbout(true)} onBack={() => { clearNotice(); setOpenId(null); window.scrollTo(0, 0) }} />
+  }
 
   return (
     <div className="app">
-      <LangStrip onAbout={() => setView('about')} />
+      <LangStrip onAbout={() => setAbout(true)} />
       <header className="bar">
         <h1 className="bar__title">TALLY Workbook</h1>
         <button type="button" className="bar__icon" onClick={() => setAskLock(true)} aria-label={t('lock')}><IconLock size={20} /></button>
         <button type="button" className="bar__new" onClick={() => setShowNew(true)}><IconPlus size={16} /> {t('newKit')}</button>
       </header>
       <main className="body">
-        <KitList showNew={showNew} onCloseNew={closeNew} />
+        <KitList tab={tab} onTab={setTab} showNew={showNew} onCloseNew={closeNew}
+          onOpen={(k) => { clearNotice(); setOpenId(k.id) }} />
       </main>
       {askLock && (
         <div className="sheet-back" onClick={(e) => { if (e.target === e.currentTarget) setAskLock(false) }}>

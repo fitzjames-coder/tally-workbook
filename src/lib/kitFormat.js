@@ -39,9 +39,10 @@ function needKey(key) {
 
 // Kit text often arrives wrapped: inside a code block, or with sentences
 // before and after it, and those sentences may hold braces of their own.
-// So the kit is looked for: from each of the first opening braces to the
-// brace that closes it, and last the widest cut there is. The first cut
-// that reads as a kit wins.
+// So the kit is looked for: first from the brace in front of "format" to
+// the brace that closes it, then the same from each of the first opening
+// braces, and last the widest cut there is. The first cut that reads as a
+// kit wins.
 const NOTHING = Symbol('nothing')
 
 // Where the brace opened at `from` is closed again, or -1.
@@ -75,19 +76,35 @@ const OPENINGS_TRIED = 20
 
 function parseBlock(raw) {
   const first = raw.indexOf('{')
+  const last = raw.lastIndexOf('}')
   if (first === -1) fail('errKitNotJson')
-  let other = NOTHING // the text reads, but as something that is not a kit
+  // What the text reads as when it is not a kit. Only a cut that runs to
+  // the very last brace is remembered, so a kit that was cut off is never
+  // taken for some small thing that stood in front of it.
+  let other = NOTHING
+  const tryCut = (from) => {
+    const to = closeOf(raw, from)
+    if (to === -1) return NOTHING
+    const data = tryParse(raw.slice(from, to + 1))
+    if (isObject(data) && data.format === KIT_FORMAT) return data
+    if (from === first && to === last && data !== NOTHING) other = data
+    return NOTHING
+  }
+
+  const mark = raw.search(/["\u201C\u201E]format["\u201C\u201D]/)
+  const named = mark === -1 ? -1 : raw.lastIndexOf('{', mark)
+  if (named !== -1) {
+    const kit = tryCut(named)
+    if (kit !== NOTHING) return kit
+  }
   let from = first
   for (let n = 0; from !== -1 && n < OPENINGS_TRIED; n++) {
-    const to = closeOf(raw, from)
-    if (to !== -1) {
-      const data = tryParse(raw.slice(from, to + 1))
-      if (isObject(data) && data.format === KIT_FORMAT) return data
-      if (from === first && data !== NOTHING) other = data
+    if (from !== named) {
+      const kit = tryCut(from)
+      if (kit !== NOTHING) return kit
     }
     from = raw.indexOf('{', from + 1)
   }
-  const last = raw.lastIndexOf('}')
   if (last > first) {
     const data = tryParse(raw.slice(first, last + 1))
     if (isObject(data) && data.format === KIT_FORMAT) return data
@@ -204,7 +221,7 @@ export function readKit(raw) {
     const kit = { format: KIT_FORMAT, format_version: KIT_FORMAT_VERSION }
     kit.id = short(data.id).toLowerCase() // one kit, however its name is written
     kit.title = text(data.title)
-    kit.version = short(data.version).replace(/^v\s*/i, '') // the app writes the "v" itself
+    kit.version = short(data.version).replace(/^v\s*(?=\d)/i, '') // "v1.2" is kept as 1.2: the app writes the "v" itself
     kit.language = short(data.language).toLowerCase()
     if (!kit.id) fail('errKitHead', { field: 'id' })
     if (!kit.title) fail('errKitHead', { field: 'title' })

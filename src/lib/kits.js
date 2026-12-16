@@ -15,7 +15,7 @@ const KIT_COLUMNS = 'id,title,kit_version,source,language,list,content,updated_a
 export const LISTS = ['active', 'pinned', 'archived']
 
 // What counts in a kit lives in kitShape.js; handed on here for the screens.
-export { phaseKeys, countedKeys, progressOf, listOf } from './kitShape'
+export { phaseKeys, countedKeys, progressOf, listOf, partsOf } from './kitShape'
 
 // The copy saved on this device carries the id of the account it belongs
 // to and is only ever handed back to that account. It holds the kits with
@@ -140,7 +140,7 @@ export async function loadKits() {
     }
     const notesOf = new Map()
     for (const n of notes) {
-      if (!notesOf.has(n.kit_id)) notesOf.set(n.kit_id, Object.create(null)) // any big-step key is safe as a name here
+      if (!notesOf.has(n.kit_id)) notesOf.set(n.kit_id, Object.create(null)) // no built-in names in the way while it is filled
       notesOf.get(n.kit_id)[n.phase_key] = n.body
     }
     const full = kits.map(k => ({ ...k, ticks: ticksOf.get(k.id) || [], notes: notesOf.get(k.id) || {} }))

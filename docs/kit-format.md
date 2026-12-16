@@ -15,7 +15,7 @@ are ignored on import.
 | Field | Needed | What it is |
 | --- | --- | --- |
 | `format` | yes | Always `"tally-kit"`. |
-| `format_version` | yes | `1`. Read as 1 when it is missing. A higher number is turned down. |
+| `format_version` | yes | `1`. Read as 1 when it is missing or not a number. A higher number is turned down. |
 | `id` | yes | The kit's own name for itself, for example `"test-corner-fusion-xtool-m2"`. It stays the same in every later version of the kit, so a newer file can replace the kit and keep its ticks and notes. Capital letters make no difference. |
 | `title` | yes | Shown on the card and at the top of the kit. |
 | `version` | yes | The kit's version, for example `"1.0"`, without a leading "v". It goes up when the instructions change. |
@@ -57,7 +57,7 @@ are ignored on import.
 
 | Field | Needed | What it is |
 | --- | --- | --- |
-| `key` | yes | The chip shown next to the line: `"2c"`. Up to 12 characters: letters, digits, dot, dash or underscore, starting with a letter or digit. Unique in the whole kit, checkpoints included, because ticks are stored by it. Keep a line's key the same from one version to the next. |
+| `key` | yes | The chip shown next to the line: `"2c"`. Up to 12 characters: letters, digits, dot, dash or underscore, starting with a letter or digit, and not a word that already means something to the app's language, such as `constructor` or `toString`. Unique in the whole kit, checkpoints included, because ticks are stored by it. Keep a line's key the same from one version to the next. |
 | `text` | yes | The instruction. |
 | `only_if` | no | Makes the line conditional, for example `"Box Joint is not listed"`. Not counted toward progress. |
 | `boxes` | no | Dark boxes under the line: a list of `{ "label", "text" }`. For menu paths, commands and exact values to type or save as. |

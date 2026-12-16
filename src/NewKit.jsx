@@ -9,6 +9,15 @@ import { IconBack, IconFile, IconImport, IconPaste } from './components/Icons'
 // New kit: Import by paste or by file, and the built-in sample.
 // "From another AI" and "Ask the bot" join this screen in later steps.
 
+// The row id made for a kit, kept for as long as the app stays open. If
+// the same kit is read again after a try whose answer was lost, the same
+// row is sent again and never a second one.
+const rowIds = new Map()
+function rowIdFor(kitId) {
+  if (!rowIds.has(kitId)) rowIds.set(kitId, crypto.randomUUID())
+  return rowIds.get(kitId)
+}
+
 const LANG_LABEL = { en: 'langEn', de: 'langDe' }
 
 export default function NewKit({ onBack, onAbout, onDone }) {
@@ -44,6 +53,7 @@ export default function NewKit({ onBack, onAbout, onDone }) {
   // it is put into the box, where it can be looked at and replaced.
   function take(raw, byHand = false) {
     clearNotice()
+    sent.current = null // an earlier try no longer decides when this screen is done
     const result = readKit(raw)
     if (!result.ok) {
       setFound(null)
@@ -55,9 +65,7 @@ export default function NewKit({ onBack, onAbout, onDone }) {
     if (twin) { setFound(null); setProblem({ error: 'errKitHave', vars: { title: twin.title } }); return }
     setProblem(null)
     setTyping(false)
-    // The row's id is made once, here: tapping Import again after a lost
-    // answer sends the same row again, never a second one.
-    setFound({ ...result, rowId: crypto.randomUUID() })
+    setFound({ ...result, rowId: rowIdFor(result.kit.id) })
   }
 
   // Takes the kit straight from the clipboard where the phone allows it;

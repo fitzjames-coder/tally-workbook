@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useLang } from './lib/i18n'
 import { useKits } from './KitsContext'
-import { countedKeys, dropNoteDraft, isUnreachable, keepNoteDraft, listOf, noteDraft, progressOf, saveNote } from './lib/kits'
+import { countedKeys, dropNoteDraft, isUnreachable, keepNoteDraft, listOf, noteDraft, partsOf, progressOf, saveNote } from './lib/kits'
 import { SAMPLE_SOURCE } from './lib/sampleKit'
 import Rich from './lib/richText'
 import LangStrip from './components/LangStrip'
@@ -196,7 +196,7 @@ function Phase({ kit, phase, slot, number, count, off }) {
           </p>
         )}
         {phase.intro && <p className="phase__intro"><Rich text={phase.intro} /></p>}
-        {listOf(phase.steps).map(step => {
+        {partsOf(phase.steps).map(step => {
           const boxes = Array.isArray(step.boxes) ? step.boxes : step.cmd ? [step.cmd] : [] // cmd: kits saved before the format was ruled
           return (
             <div key={step.key} className="step">
@@ -252,8 +252,8 @@ function Phase({ kit, phase, slot, number, count, off }) {
 export default function KitView({ kit, onBack, onAbout }) {
   const { t } = useLang()
   const { saved, notice, load } = useKits()
-  const phases = listOf(kit.content?.phases)
-  const links = listOf(kit.content?.links).filter(l => isWebLink(l?.url))
+  const phases = partsOf(kit.content?.phases)
+  const links = partsOf(kit.content?.links).filter(l => isWebLink(l.url))
   // Big steps that count are numbered 1, 2, 3; "only if" ones get no number.
   const count = phases.filter(p => !p.only_if).length
   let counter = 0

@@ -3,10 +3,12 @@
 // A saved kit is laid out by code that must not fall over if a list is
 // missing or is not a list.
 export const listOf = (v) => (Array.isArray(v) ? v : [])
+// The same for a list of big steps or of lines: anything in it that is not one is left out.
+export const partsOf = (v) => listOf(v).filter(x => x !== null && typeof x === 'object')
 
 // Every tickable line of a big step: its lettered steps, then its checkpoint.
 export function phaseKeys(phase) {
-  const keys = listOf(phase.steps).map(s => s.key)
+  const keys = partsOf(phase.steps).map(s => s.key)
   if (phase.checkpoint) keys.push(phase.checkpoint.key)
   return keys
 }
@@ -16,7 +18,7 @@ export function phaseKeys(phase) {
 // both can be ticked, but a kit is done without them.
 export function countedKeys(phase) {
   if (phase.only_if) return []
-  const keys = listOf(phase.steps).filter(s => !s.only_if).map(s => s.key)
+  const keys = partsOf(phase.steps).filter(s => !s.only_if).map(s => s.key)
   if (phase.checkpoint) keys.push(phase.checkpoint.key)
   return keys
 }
@@ -30,7 +32,7 @@ export function progressOf(kit) {
   let done = 0
   let main = 0
   let current = 0
-  for (const phase of listOf(kit.content?.phases)) {
+  for (const phase of partsOf(kit.content?.phases)) {
     if (phase.only_if) continue
     main += 1
     const keys = countedKeys(phase)

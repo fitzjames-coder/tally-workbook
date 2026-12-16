@@ -22,7 +22,7 @@ const isWebLink = (url) => /^https?:\/\//i.test(url || '')
 // slot: this big step's place on the screen. label: what the box is called.
 function PhaseNotes({ kit, phase, slot, label, off }) {
   const { t } = useLang()
-  const { noteSaved, lostConnection, flag } = useKits()
+  const { noteSaved, lostConnection, flag, hasKit } = useKits()
   // Looked up as the kit's own entry only, whatever the big step is called.
   const kept = Object.prototype.hasOwnProperty.call(kit.notes || {}, phase.key) ? kit.notes[phase.key] : ''
   const onServer = typeof kept === 'string' ? kept : ''
@@ -56,12 +56,13 @@ function PhaseNotes({ kit, phase, slot, label, off }) {
         unsaved.current = true // whatever the box holds by now still has to go
         failed = true
         if (isUnreachable(err)) lostConnection()
-        if (!alive.current) flag('errNoteLater') // the kit is closed: say so on the list
+        // The kit is closed: say so on the list, unless the kit itself was deleted meanwhile.
+        if (!alive.current && hasKit(kit.id)) flag('errNoteLater')
       }
     }
     saving.current = false
     if (alive.current) setStatus(failed ? 'error' : unsaved.current ? 'idle' : 'saved')
-  }, [kit.id, phase.key, noteSaved, lostConnection, flag])
+  }, [kit.id, phase.key, noteSaved, lostConnection, flag, hasKit])
 
   // Leaving the kit or the app sends whatever is still waiting.
   useEffect(() => {
@@ -362,9 +363,28 @@ export default function KitView({ kit, onBack, onAbout, fromUpdate = false }) {
   // Opens at the big step you are on, not at the top every time. Straight
   // after an update it opens at the top, where the update band is.
   const startAt = useRef(fromUpdate ? 1 : progressOf(kit).current)
+  // Pictures above that big step can finish loading after the jump and
+  // push it down, so for a short while the place is kept, until you scroll.
   useEffect(() => {
-    if (startAt.current > 1) document.getElementById('phase-' + startAt.current)?.scrollIntoView({ block: 'start' })
-    else window.scrollTo(0, 0)
+    if (startAt.current <= 1) { window.scrollTo(0, 0); return undefined }
+    const go = () => document.getElementById('phase-' + startAt.current)?.scrollIntoView({ block: 'start' })
+    go()
+    let keep = true
+    const stop = () => { keep = false }
+    const onLoad = (e) => { if (keep && e.target?.tagName === 'IMG') go() }
+    document.addEventListener('load', onLoad, true)
+    const opts = { passive: true }
+    window.addEventListener('touchstart', stop, opts)
+    window.addEventListener('wheel', stop, opts)
+    window.addEventListener('keydown', stop)
+    const timer = setTimeout(stop, 4000)
+    return () => {
+      clearTimeout(timer)
+      document.removeEventListener('load', onLoad, true)
+      window.removeEventListener('touchstart', stop, opts)
+      window.removeEventListener('wheel', stop, opts)
+      window.removeEventListener('keydown', stop)
+    }
   }, [])
 
   return (

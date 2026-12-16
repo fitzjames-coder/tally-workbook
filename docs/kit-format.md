@@ -83,14 +83,17 @@ it in `picture`. A big step's picture shows under its opening line, a
 step's picture under its text and boxes. Tap a picture to see it full size.
 The `alt` text is shown under the picture as its caption.
 
-A drawing is SVG text that starts with `<svg` (an XML line or a comment may
-come first). A picture is a `data:image/png`, `jpeg`, `gif`, `webp` or
+A drawing is SVG text that starts with `<svg` (an XML line, a DOCTYPE without
+an inner part, and comments may come first). Give the root tag a `viewBox`
+so the app can keep the drawing's room before it has loaded. A picture is a `data:image/png`, `jpeg`, `gif`, `webp` or
 `svg+xml` address in base64. Both are only ever shown as an image, so a
 drawing can't run code or load anything from the web; scripts and links
 inside it do nothing. Pictures are kept inside the kit's own row in the
 database, with no picture store (P5, ruled 16 Dec). Photos should be shrunk
 before they go into a kit file, because the whole file is at most 1 MB.
-A picture name the kit doesn't hold shows nothing.
+A picture name the kit doesn't hold shows nothing. When the kits together
+are too large for the phone's own storage, the copy kept for use without a
+connection leaves the pictures out; they show again once online.
 
 ## Limits and rules
 

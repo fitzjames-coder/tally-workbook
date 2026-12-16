@@ -60,6 +60,7 @@ const path = require('path');
       if (m === 'GET') return json(200, page_(notes));
       if (m === 'POST' && noteDelay) await new Promise(r => setTimeout(r, noteDelay));
       if (m === 'POST' && noteFailNext > 0) { noteFailNext--; return json(500, { message: 'stand-in failure' }); }
+      if (m === 'POST' && !kits.some(k => k.id === body().kit_id)) return json(409, { code: '23503', message: 'foreign key' });
       if (m === 'POST') { const b = body(); const old = notes.find(x => x.kit_id === b.kit_id && x.phase_key === b.phase_key); if (old) old.body = b.body; else notes.push({ kit_id: b.kit_id, phase_key: b.phase_key, body: b.body }); return empty(201); }
     }
     return json(400, { message: 'stand-in: not handled ' + m + ' ' + table });
@@ -109,7 +110,7 @@ const path = require('path');
   const clip = text => page.evaluate(t => navigator.clipboard.writeText(t), text);
   const dialogs = []; page.on('dialog', d => { dialogs.push(d.message()); d.dismiss(); });
   const outside = []; page.on('request', r => { const h = new URL(r.url()).hostname; if (!['localhost', 'abcdefghijklmnopqrst.supabase.co'].includes(h) && !r.url().startsWith('data:')) outside.push(r.url()); });
-  const raw = fs.readFileSync('/home/claude/kits/picture-test.json', 'utf8');
+  const raw = fs.readFileSync(path.join(__dirname, '..', 'docs', 'examples', 'picture-test.kit.json'), 'utf8');
   const corner = fs.readFileSync('/home/claude/tally-workbook/docs/examples/test-corner-fusion-xtool-m2.kit.json', 'utf8');
   await page.reload({ waitUntil: 'networkidle' }); await page.waitForSelector('.tabs');
 
@@ -126,6 +127,14 @@ const path = require('path');
   say('1 dialogs, outside requests', [dialogs, outside]);
   await overflow('kit 390'); await shot('p1-kit', true);
   await page.setViewportSize({ width: 320, height: 640 }); await overflow('kit 320'); await page.setViewportSize({ width: 390, height: 844 });
+
+  say('1 room kept before load (aspect ratio)', await page.locator('.kpic img').evaluateAll(els => els.map(e => e.style.aspectRatio)));
+  // 1b a ticked line does not show through the full-size view
+  await page.locator('.step', { hasText: 'Compare the photo' }).locator('input').check(); await page.waitForTimeout(300);
+  await page.locator('.kpic__btn').first().click(); await page.waitForSelector('.kpic__big');
+  say('1b on top at the tick', await page.locator('.step', { hasText: 'Compare the photo' }).locator('input').evaluate(e => { const r = e.getBoundingClientRect(); const top = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return !!top.closest('.kpic__back'); }));
+  await page.keyboard.press('Escape');
+  say('1b focus back on the picture', await page.evaluate(() => document.activeElement?.className));
 
   // 2 tap to see full size, close with the button and with Escape
   await page.locator('.kpic__btn').first().click(); await page.waitForSelector('.kpic__big');
@@ -153,6 +162,23 @@ const path = require('path');
   say('4 broken, German', [await page.locator('.kpic--broken').allInnerTexts(), await page.locator('.kpic__btn').first().getAttribute('aria-label')]);
   await page.locator('.kpic__btn').first().click(); say('4 German close', await page.locator('.kpic__close').getAttribute('aria-label')); await page.keyboard.press('Escape');
   await page.locator('.strip__lang', { hasText: 'EN' }).click();
+
+  // 4b a DOCTYPE drawing (Illustrator export) is kept and shown
+  const withDoctype = JSON.parse(raw); withDoctype.id = 'doctype-test'; withDoctype.title = 'Doctype test';
+  withDoctype.pictures.plan.svg = '<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">\n<!-- made by hand -->\n' + withDoctype.pictures.plan.svg.replace(' xmlns="http://www.w3.org/2000/svg"', '');
+  await page.getByRole('button', { name: 'Back' }).click(); await page.waitForSelector('.tabs');
+  await page.locator('.bar__new').click(); await page.waitForSelector('.way');
+  await clip(JSON.stringify(withDoctype)); await page.getByRole('button', { name: 'Paste' }).click(); await page.waitForSelector('.found');
+  await page.getByRole('button', { name: 'Import kit' }).click(); await page.waitForSelector('.kit');
+  await page.locator('.kit', { hasText: 'Doctype test' }).locator('.kit__open').click(); await page.waitForSelector('.phase'); await page.waitForTimeout(800);
+  say('4b doctype drawing loaded', await page.locator('.kpic img').first().evaluate(e => e.naturalWidth > 0));
+
+  // 4c large kits: the saved copy leaves the pictures out, and stays written
+  const big = 'data:image/png;base64,' + 'A'.repeat(700000);
+  for (let i = 0; i < 4; i++) kits.push({ id: 'big' + i, title: 'Big ' + i, kit_version: '1.0', source: 'Claude Chat', language: 'en', list: 'active', group_name: null, updated_at: '2026-12-01T00:00:00Z', content: { ...JSON.parse(raw), id: 'big-' + i, pictures: { photo: { alt: 'x', data: big } } } });
+  await page.getByRole('button', { name: 'Back' }).click(); await page.reload({ waitUntil: 'networkidle' }); await page.waitForSelector('.tabs');
+  say('4c saved copy: written, size, has pictures', await page.evaluate(() => { const v = localStorage.getItem('workbook-kits-cache'); return [!!v, v ? v.length : 0, v ? v.includes('base64') : null]; }));
+  kits = kits.filter(k => !k.id.startsWith('big')); await page.reload({ waitUntil: 'networkidle' }); await page.waitForSelector('.tabs');
 
   // 5 the reader keeps only plain images
   say('5 stored picture names', Object.keys(kits.find(k => k.title === 'Picture test: shelf').content.pictures));

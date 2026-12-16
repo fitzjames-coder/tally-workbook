@@ -1,4 +1,5 @@
 import { groupName, progressOf } from './kitShape'
+import { DATA_IMAGE, SVG_START } from './pictures'
 import { SAMPLE_SOURCE } from './sampleKit'
 
 // Reads kit text, pasted or from a kit file, into a kit the app can keep.
@@ -8,7 +9,7 @@ import { SAMPLE_SOURCE } from './sampleKit'
 
 export const KIT_FORMAT = 'tally-kit'
 export const KIT_FORMAT_VERSION = 1
-// Until pictures are built and their storage is settled (brief P5).
+// A kit file, pictures included, is at most 1 MB: pictures live in the kit's own row (P5).
 export const MAX_KIT_CHARS = 1024 * 1024
 const LEVELS = ['simple', 'concise', 'detailed']
 
@@ -24,8 +25,6 @@ const fail = (error, vars) => { throw new KitProblem(error, vars) }
 const text = (v) => (typeof v === 'string' ? v.trim() : '')
 // A short value may arrive as a number ("version": 1.2, "key": 1).
 const VERSION_MAX = 20
-const SVG_START = /^(<\?xml[^>]*>\s*)?(<!--[\s\S]*?-->\s*)*<svg[\s>]/i
-const DATA_IMAGE = /^data:image\/(png|jpe?g|gif|webp|svg\+xml);base64,[A-Za-z0-9+/=\s]+$/i
 const short = (v) => (typeof v === 'number' && Number.isFinite(v) ? String(v) : text(v))
 const texts = (v) => (Array.isArray(v) ? v.map(text).filter(Boolean) : [])
 const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v)

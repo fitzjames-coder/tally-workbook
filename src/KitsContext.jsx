@@ -161,11 +161,12 @@ export function KitsProvider({ children }) {
   const lostConnection = useCallback(() => setOffline(true), [setOffline])
   const clearNotice = useCallback(() => setNotice(null), [])
   const flag = useCallback((key) => setNotice(key), [])
+  const hasKit = useCallback((id) => latest.current.some(k => k.id === id), [])
 
   const value = useMemo(() => ({
     kits, state, saved, busyId, notice,
-    groupsNo, load, move, regroup, renameGroup, remove, addKit, updateKit, toggleTick, noteSaved, lostConnection, clearNotice, flag,
-  }), [kits, state, saved, busyId, notice, groupsNo, load, move, regroup, renameGroup, remove, addKit, updateKit, toggleTick, noteSaved, lostConnection, clearNotice, flag])
+    groupsNo, load, move, regroup, renameGroup, remove, addKit, updateKit, toggleTick, noteSaved, lostConnection, clearNotice, flag, hasKit,
+  }), [kits, state, saved, busyId, notice, groupsNo, load, move, regroup, renameGroup, remove, addKit, updateKit, toggleTick, noteSaved, lostConnection, clearNotice, flag, hasKit])
 
   return <KitsContext.Provider value={value}>{children}</KitsContext.Provider>
 }

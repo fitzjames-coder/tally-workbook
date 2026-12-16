@@ -25,7 +25,7 @@ const LANG_LABEL = { en: 'langEn', de: 'langDe' }
 
 export default function NewKit({ onBack, onAbout, onDone }) {
   const { t } = useLang()
-  const { kits, state, saved, busyId, notice, addKit, updateKit, clearNotice } = useKits()
+  const { kits, state, saved, busyId, notice, addKit, addProgress, updateKit, clearNotice } = useKits()
   const [typing, setTyping] = useState(false) // the box for pasting by hand is open
   const [typed, setTyped] = useState('')
   const [found, setFound] = useState(null)     // { kit, facts, rowId, update? }: read and ready to import or to update
@@ -34,6 +34,7 @@ export default function NewKit({ onBack, onAbout, onDone }) {
   const sent = useRef(null)     // the id of the row this screen last asked to add
   const sampleId = useRef(null) // one id for the sample, however often it is asked for
   const updating = useRef(null) // { id, version }: the update this screen last asked for
+  const carry = useRef(null)    // { id, progress }: a shared kit's ticks and notes, sent once the kit is in
 
   const locked = saved || busyId !== null || state !== 'ready' // nothing is added while offline or busy
   const haveSample = kits.some(k => k.source === SAMPLE_SOURCE)
@@ -43,9 +44,16 @@ export default function NewKit({ onBack, onAbout, onDone }) {
   // as it shows up in the list, this screen is done.
   useEffect(() => {
     if (sent.current && kits.some(k => k.id === sent.current)) {
+      const id = sent.current
       sent.current = null
       clearNotice()
-      onDone()
+      const c = carry.current
+      if (c && c.id === id) {
+        // A shared kit: its ticks and notes follow, then the screen is done.
+        // If that fails, the box stays, and Import tries again.
+        carry.current = null
+        addProgress(id, c.progress).then(ok => { if (ok) onDone(); else carry.current = c })
+      } else onDone()
     }
     // The same for an update: once the list holds the new version, it got there.
     const u = updating.current
@@ -54,7 +62,7 @@ export default function NewKit({ onBack, onAbout, onDone }) {
       clearNotice()
       onDone(u.id)
     }
-  }, [kits, clearNotice, onDone])
+  }, [kits, clearNotice, onDone, addProgress])
 
   // The kit names itself, so a newer version of a kit you already have
   // replaces it (4e), keeping your ticks and notes. The same version again,
@@ -75,6 +83,7 @@ export default function NewKit({ onBack, onAbout, onDone }) {
     clearNotice()
     sent.current = null // an earlier try no longer decides when this screen is done
     updating.current = null
+    carry.current = null
     const result = readKit(raw)
     if (!result.ok) {
       setFound(null)
@@ -128,6 +137,7 @@ export default function NewKit({ onBack, onAbout, onDone }) {
       if (ok && updating.current?.id === twin.id) { updating.current = null; onDone(twin.id) }
       return
     }
+    carry.current = found.progress ? { id: found.rowId, progress: found.progress } : null
     sent.current = found.rowId
     const row = rowFromKit(found.kit)
     // A kit file that names a group joins the group of that name you already have,
@@ -138,6 +148,7 @@ export default function NewKit({ onBack, onAbout, onDone }) {
 
   function onAddSample() {
     if (!sampleId.current) sampleId.current = crypto.randomUUID()
+    carry.current = null
     sent.current = sampleId.current
     addKit(rowFromKit(SAMPLE_KIT), sampleId.current)
   }
@@ -193,6 +204,7 @@ export default function NewKit({ onBack, onAbout, onDone }) {
               </p>
               <p className="found__facts">{found.update ? t('updateCounts', found.update.counts) : facts}</p>
               {found.update && <p className="found__facts">{t('updateKeeps')}</p>}
+              {found.progress && <p className="found__facts">{found.update ? t('progressNotOnUpdate') : t('progressFacts', { ticks: found.progress.ticks.length, notes: Object.keys(found.progress.notes).length })}</p>}
               <div className="sheet__row">
                 <button type="button" className="btn btn--cream" onClick={() => setFound(null)}>{t('cancel')}</button>
                 <button type="button" className="btn btn--amber" disabled={locked} onClick={onImport}>{found.update ? t('updateKitBtn') : t('importKit')}</button>

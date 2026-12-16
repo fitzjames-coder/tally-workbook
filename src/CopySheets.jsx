@@ -3,9 +3,10 @@ import { useLang } from './lib/i18n'
 import { copyText } from './lib/copy'
 import { noteDraft } from './lib/kits'
 import { askText, exportText } from './lib/kitText'
+import { kitFileText, shareFileName, shareKitFile } from './lib/kitShare'
 
-// The two copy boxes of an open kit: Export (brief L25, Screen 9) and
-// Ask Claude (L27, Screen 12). Both only copy text; nothing is saved.
+// The copy boxes of an open kit: Export (brief L25, Screen 9), Ask Claude
+// (L27, Screen 12) and Share (L18, Screen 6). None of them saves anything.
 
 // The newest text of a big step's notes box: typed text that has not
 // reached the server yet comes first.
@@ -51,6 +52,40 @@ function CopyRow({ getText, onClose, focusCancel }) {
         <button type="button" className="btn btn--amber" onClick={onCopy}>{t('copyText')}</button>
       </div>
     </>
+  )
+}
+
+// Share makes a kit file with the kit, its pictures, and your ticks and
+// notes (P9, Bravo), and hands it to the phone's share sheet.
+export function ShareSheet({ kit, onClose }) {
+  const { t } = useLang()
+  const [state, setState] = useState('idle') // idle | busy | shared | saved | copied | failed
+  const name = shareFileName(kit)
+  const getNote = noteGetter(kit)
+  const text = kitFileText(kit, getNote)
+  const carried = JSON.parse(text).progress || { ticks: [], notes: {} }
+  const counts = { ticks: carried.ticks.length, notes: Object.keys(carried.notes).length }
+  async function onShare() {
+    setState('busy')
+    const how = await shareKitFile(name, text)
+    setState(how === 'cancelled' ? 'idle' : how)
+  }
+  async function onCopy() { setState((await copyText(text)) ? 'copied' : 'failed') }
+  const done = state === 'shared' || state === 'saved' || state === 'copied'
+  return (
+    <Sheet id="share-title" title={t('shareTitle')} body={t('shareBody')} onClose={onClose}>
+      <p className="sheet__body">{t('shareCarries', counts)}</p>
+      <p className="sharefile"><span>{t('shareFile')}</span> <b>{name}</b></p>
+      {state === 'shared' && <p className="band band--green copied" role="status">{t('shareDone')}</p>}
+      {state === 'saved' && <p className="band band--green copied" role="status">{t('shareSaved', { name })}</p>}
+      {state === 'copied' && <p className="band band--green copied" role="status">{t('shareCopied')}</p>}
+      {state === 'failed' && <p className="band band--red copied" role="alert">{t('shareFailed')}</p>}
+      <div className="sheet__row">
+        <button type="button" className="btn btn--cream" autoFocus onClick={onClose}>{done ? t('close') : t('cancel')}</button>
+        <button type="button" className="btn btn--amber" disabled={state === 'busy'} onClick={onShare}>{t('shareMake')}</button>
+      </div>
+      <button type="button" className="linkbtn sharecopy" onClick={onCopy}>{t('shareAsText')}</button>
+    </Sheet>
   )
 }
 

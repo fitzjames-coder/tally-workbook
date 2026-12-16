@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { forgetGroup, rememberGroups, renameRememberedGroup } from './lib/groupMemory'
-import { deleteKit, insertKit, isUnreachable, loadKits, moveKit, rememberKits, renameGroupOnKits, replaceKit, setKitGroup, setTick } from './lib/kits'
+import { addProgress as sendProgress, deleteKit, insertKit, isUnreachable, loadKits, moveKit, rememberKits, renameGroupOnKits, replaceKit, setKitGroup, setTick } from './lib/kits'
 
 // The account's kits, held once for the whole app: the list shows them and
 // an open kit ticks and notes on the same copy, so both always agree.
@@ -117,6 +117,12 @@ export function KitsProvider({ children }) {
   const addKit = useCallback((row, id) =>
     act('new', () => insertKit(row, id), (all, saved) => [saved, ...all.filter(k => k.id !== saved.id)]), [act])
 
+  // The ticks and notes a shared kit carried. Answers true when it worked.
+  const addProgress = useCallback((kitId, progress) =>
+    act(kitId, () => sendProgress(kitId, progress.ticks, progress.notes), (all) => all.map(k => (k.id === kitId
+      ? { ...k, ticks: [...new Set([...(k.ticks || []), ...progress.ticks])], notes: { ...(k.notes || {}), ...progress.notes } }
+      : k))), [act])
+
   // A newer version of a kit: the instructions change, ticks and notes stay.
   // Answers true when it worked.
   const updateKit = useCallback((kit, row) =>
@@ -165,8 +171,8 @@ export function KitsProvider({ children }) {
 
   const value = useMemo(() => ({
     kits, state, saved, busyId, notice,
-    groupsNo, load, move, regroup, renameGroup, remove, addKit, updateKit, toggleTick, noteSaved, lostConnection, clearNotice, flag, hasKit,
-  }), [kits, state, saved, busyId, notice, groupsNo, load, move, regroup, renameGroup, remove, addKit, updateKit, toggleTick, noteSaved, lostConnection, clearNotice, flag, hasKit])
+    groupsNo, load, move, regroup, renameGroup, remove, addKit, addProgress, updateKit, toggleTick, noteSaved, lostConnection, clearNotice, flag, hasKit,
+  }), [kits, state, saved, busyId, notice, groupsNo, load, move, regroup, renameGroup, remove, addKit, addProgress, updateKit, toggleTick, noteSaved, lostConnection, clearNotice, flag, hasKit])
 
   return <KitsContext.Provider value={value}>{children}</KitsContext.Provider>
 }

@@ -214,6 +214,19 @@ function readLinks(v) {
  * error is a key of the strings table; facts are the numbers shown before
  * the kit is imported.
  */
+const NOTE_MAX = 20000
+function readProgress(raw, lines, phases) {
+  if (!isObject(raw)) return null
+  const ticks = [...new Set(Array.isArray(raw.ticks) ? raw.ticks.filter(k => typeof k === 'string' && lines.has(k)) : [])]
+  const notes = {}
+  if (isObject(raw.notes)) {
+    for (const [key, body] of Object.entries(raw.notes)) {
+      if (phases.has(key) && typeof body === 'string' && body.trim()) notes[key] = body.slice(0, NOTE_MAX)
+    }
+  }
+  return ticks.length || Object.keys(notes).length ? { ticks, notes } : null
+}
+
 export function readKit(raw) {
   try {
     if (typeof raw !== 'string' || raw.trim() === '') fail('errKitEmpty')
@@ -259,7 +272,11 @@ export function readKit(raw) {
 
     const p = progressOf({ content: kit })
     if (p.total === 0) fail('errKitNoCount') // every line is "only if": it could never be done
-    return { ok: true, kit, facts: { phases: p.phases, checks: p.total } }
+    // A shared kit can carry the sender's ticks and notes (P9, Bravo). They
+    // are not part of the kit itself: only lines and big steps this kit has
+    // are kept, and they go into the ticks and notes tables, not the kit.
+    const progress = readProgress(data.progress, lines, phases)
+    return { ok: true, kit, facts: { phases: p.phases, checks: p.total }, progress }
   } catch (err) {
     if (err instanceof KitProblem) return { ok: false, error: err.error, vars: err.vars }
     throw err

@@ -8,6 +8,9 @@ function Svg({ size = 18, children }) {
   )
 }
 
+export const IconShare = (p) => (
+  <Svg {...p}><path d="M12 3v12" /><path d="M8 7l4-4 4 4" /><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7" /></Svg>
+)
 export const IconClose = (p) => (
   <Svg {...p}><line x1="6" y1="6" x2="18" y2="18" /><line x1="18" y1="6" x2="6" y2="18" /></Svg>
 )

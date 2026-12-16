@@ -151,6 +151,24 @@ button { font: inherit; cursor: pointer; }
 .note--red { background: #fff; color: var(--dark); border: 2px solid var(--red); border-left-width: 8px; font-weight: 600; }
 .note__btn { border: 0; background: none; padding: 0; color: var(--deep); font-weight: 600; text-decoration: underline; }
 .kit { background: #fff; border: 1px solid var(--peri); border-radius: 10px; padding: 12px 14px; margin: 0 0 10px; }
+/* How far along a kit is, at a glance (brief L28): red not started, amber
+   under way, green done. The card's status words say the same. */
+.kit--new { border: 1.5px solid var(--red); border-left-width: 7px; }
+.kit--going { border: 1.5px solid var(--amber); border-left-width: 7px; }
+.kit--done { border: 1.5px solid var(--green); border-left-width: 7px; }
+.sortrow { display: flex; justify-content: flex-end; margin: -4px 0 10px; }
+.sort {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 2px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--navy);
+  background: #fff;
+  color: var(--navy);
+  font-size: 0.9rem;
+}
 .kit__open { display: block; width: 100%; padding: 0; border: 0; background: none; color: inherit; text-align: left; }
 .kit__open > span { display: block; }
 .kit__open > .kit__head { display: flex; align-items: center; gap: 8px; }

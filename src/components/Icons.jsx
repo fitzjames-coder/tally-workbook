@@ -53,3 +53,6 @@ export const IconCopy = (p) => (
 export const IconAsk = (p) => (
   <Svg {...p}><path d="M4 5h16v11H9l-5 4z" /><path d="M10 9a2 2 0 1 1 2.5 1.9c-.3.1-.5.4-.5.7v.4" /><line x1="12" y1="14" x2="12" y2="14.01" /></Svg>
 )
+export const IconFolder = (p) => (
+  <Svg {...p}><path d="M4 6a2 2 0 0 1 2-2h4l2 2h6a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z" /></Svg>
+)

@@ -6,6 +6,23 @@ export const listOf = (v) => (Array.isArray(v) ? v : [])
 // The same for a list of big steps or of lines: anything in it that is not one is left out.
 export const partsOf = (v) => listOf(v).filter(x => x !== null && typeof x === 'object')
 
+// A group is only a name (brief L24). Spaces at the ends and doubled
+// spaces inside are dropped, and it is cut to 60 characters, which the
+// database also holds to. An empty name means no group.
+export const GROUP_MAX = 60
+export function groupName(v) {
+  if (typeof v !== 'string') return null
+  const name = v.replace(/\s+/g, ' ').trim().slice(0, GROUP_MAX).trim()
+  return name === '' ? null : name
+}
+// The spelling already in use for a name, whatever its capitals, so
+// "tally deck" joins "TALLY DECK" rather than making a second group.
+export function sameGroupAs(name, names) {
+  if (!name) return null
+  const low = name.toLocaleLowerCase()
+  return names.find(n => n.toLocaleLowerCase() === low) || name
+}
+
 // Every tickable line of a big step: its lettered steps, then its checkpoint.
 export function phaseKeys(phase) {
   const keys = partsOf(phase.steps).map(s => s.key)

@@ -1,4 +1,4 @@
-import { progressOf } from './kitShape'
+import { groupName, progressOf } from './kitShape'
 import { SAMPLE_SOURCE } from './sampleKit'
 
 // Reads kit text, pasted or from a kit file, into a kit the app can keep.
@@ -261,5 +261,5 @@ export function readKit(raw) {
 // The database row for a kit: a few facts in their own columns for the
 // list, and the whole kit as it was read.
 export function rowFromKit(kit) {
-  return { title: kit.title, kit_version: kit.version, source: kit.source || null, language: kit.language, content: kit }
+  return { title: kit.title, kit_version: kit.version, source: kit.source || null, language: kit.language, group_name: groupName(kit.group), content: kit }
 }

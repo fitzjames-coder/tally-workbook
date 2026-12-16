@@ -10,12 +10,12 @@ import { heardFromServer, wakeConnection, wakeIfQuiet } from './connection'
 const DATA_TIMEOUT_MS = 8000
 const CACHE_KEY = 'workbook-kits-cache'
 const DRAFTS_KEY = 'workbook-note-drafts'
-const KIT_COLUMNS = 'id,title,kit_version,source,language,list,content,updated_at'
+const KIT_COLUMNS = 'id,title,kit_version,source,language,list,group_name,content,updated_at'
 
 export const LISTS = ['active', 'pinned', 'archived']
 
 // What counts in a kit lives in kitShape.js; handed on here for the screens.
-export { phaseKeys, countedKeys, progressOf, listOf, partsOf } from './kitShape'
+export { phaseKeys, countedKeys, progressOf, listOf, partsOf, groupName, sameGroupAs } from './kitShape'
 
 // The copy saved on this device carries the id of the account it belongs
 // to and is only ever handed back to that account. It holds the kits with
@@ -178,6 +178,12 @@ export async function insertKit(row, id = crypto.randomUUID()) {
 export async function moveKit(id, list) {
   if (!LISTS.includes(list)) throw new Error('Unknown list: ' + list)
   await write(signal => supabase.from('workbook_kits').update({ list }).eq('id', id).select('id').abortSignal(signal).single())
+}
+
+// Puts a kit into a group, into another group, or (null) into none. Like
+// a move between lists, this leaves the "updated" date alone.
+export async function setKitGroup(id, group) {
+  await write(signal => supabase.from('workbook_kits').update({ group_name: group }).eq('id', id).select('id').abortSignal(signal).single())
 }
 
 // The database removes the kit's ticks and notes with it. A kit that is

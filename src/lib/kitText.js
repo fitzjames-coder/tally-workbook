@@ -37,7 +37,7 @@ function phaseBody(phase, number, t, ticked, note, full) {
     if (!full) continue
     const boxes = Array.isArray(step.boxes) ? step.boxes : step.cmd ? [step.cmd] : []
     for (const box of boxes) {
-      if (box && box.text) lines.push('    ' + (box.label ? box.label + ': ' : '') + box.text)
+      if (box && box.text) lines.push('    ' + (box.label ? box.label + ': ' : '') + indent(box.text, '      '))
     }
   }
   if (full && phase.table) {
@@ -49,8 +49,8 @@ function phaseBody(phase, number, t, ticked, note, full) {
   }
   if (phase.checkpoint) {
     const name = number === null ? phase.key : number
-    lines.push(mark(ticked.has(phase.checkpoint.key)) + ' ' + t('checkpoint', { n: name }) + ': ' + phase.checkpoint.text)
-    for (const item of listOf(phase.checkpoint.items)) lines.push('    - ' + item) // part of the checkpoint, so Export carries them too
+    lines.push(mark(ticked.has(phase.checkpoint.key)) + ' ' + t('checkpoint', { n: name }) + ': ' + indent(phase.checkpoint.text, '    '))
+    for (const item of listOf(phase.checkpoint.items)) lines.push('    - ' + indent(item, '      ')) // part of the checkpoint, so Export carries them too
   }
   if (full) {
     if (phase.watch) lines.push(t('watchOut') + ': ' + phase.watch)

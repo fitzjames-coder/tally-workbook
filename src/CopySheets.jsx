@@ -61,7 +61,8 @@ export function ExportSheet({ kit, numbers, count, onClose }) {
   return (
     <Sheet id="export-title" title={t('exportTitle')} body={t('exportBody')} onClose={onClose}>
       <pre className="copybox">{text}</pre>
-      <CopyRow getText={getText} onClose={onClose} focusCancel />
+      {/* key: when the text changes (a tick arrived), an earlier "Copied" no longer holds */}
+      <CopyRow key={text} getText={getText} onClose={onClose} focusCancel />
     </Sheet>
   )
 }
@@ -69,15 +70,17 @@ export function ExportSheet({ kit, numbers, count, onClose }) {
 export function AskSheet({ kit, slot, numbers, count, onClose }) {
   const { t } = useLang()
   const [question, setQuestion] = useState('')
-  const block = askText(kit, slot, numbers, count, t, noteGetter(kit))
-  const getText = () => block + question.trim() + '\n'
+  // The preview shows exactly what is copied, question included, so the
+  // whole text can still be copied by hand if the phone refuses.
+  const full = askText(kit, slot, numbers, count, t, noteGetter(kit)) + question.trim() + '\n'
   return (
     <Sheet id="ask-title" title={t('askTitle')} body={t('askBody')} onClose={onClose}>
-      <pre className="copybox">{block}</pre>
       <label className="notes__label" htmlFor="ask-question">{t('askLabel')}</label>
       <textarea id="ask-question" className="notes__box ask__box" rows={3} value={question}
         placeholder={t('askPlaceholder')} onChange={(e) => setQuestion(e.target.value)} />
-      <CopyRow getText={getText} onClose={onClose} />
+      <pre className="copybox">{full}</pre>
+      {/* key: a changed question means an earlier "Copied" no longer holds */}
+      <CopyRow key={full} getText={() => full} onClose={onClose} />
     </Sheet>
   )
 }

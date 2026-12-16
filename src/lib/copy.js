@@ -1,20 +1,27 @@
-// Puts text on the phone's clipboard. Must be called straight from a tap.
-// Tries the modern way first, then the older one that some browsers still
-// need. Settles with true when the text was copied.
+// Puts text on the phone's clipboard. Must be called straight from a tap:
+// the browser allows it only while the tap is still going on, so nothing
+// may be awaited before the copy starts. Settles with true when copied.
 export async function copyText(text) {
-  try {
-    if (navigator.clipboard?.writeText) {
+  if (navigator.clipboard?.writeText) {
+    try {
       await navigator.clipboard.writeText(text)
       return true
+    } catch {
+      return false // the tap is over by now, so the older way would fail too
     }
-  } catch { /* try the older way */ }
+  }
+  return copyTheOldWay(text) // browsers without the modern way, e.g. a plain-http test address
+}
+
+function copyTheOldWay(text) {
+  const before = document.activeElement
   try {
     const box = document.createElement('textarea')
     box.value = text
-    box.setAttribute('readonly', '')
     box.style.position = 'fixed'
     box.style.top = '0'
     box.style.opacity = '0'
+    box.style.fontSize = '16px' // smaller text makes iOS zoom the page
     document.body.appendChild(box)
     box.select()
     box.setSelectionRange(0, text.length)
@@ -23,5 +30,7 @@ export async function copyText(text) {
     return ok
   } catch {
     return false
+  } finally {
+    if (before && typeof before.focus === 'function') before.focus({ preventScroll: true })
   }
 }

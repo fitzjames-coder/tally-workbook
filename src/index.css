@@ -423,12 +423,19 @@ a { color: var(--deep); }
   text-align: left;
 }
 .kexport { margin: 0 0 14px; }
-.sheet--tall { max-height: calc(100dvh - 28px - env(safe-area-inset-bottom, 0px)); overflow-y: auto; -webkit-overflow-scrolling: touch; }
+.sheet--tall {
+  max-height: calc(100vh - 28px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+  max-height: calc(100dvh - 28px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
 .copybox {
   margin: 0 0 10px;
   padding: 8px 10px;
   max-height: 38vh;
   overflow: auto;
+  overscroll-behavior: contain;
   border-radius: 8px;
   background: var(--cream);
   color: var(--dark);
@@ -442,4 +449,4 @@ a { color: var(--deep); }
 }
 .copied { display: block; min-height: 0; margin: 0 0 10px; }
 .sheet .notes__label { color: var(--cream); }
-.ask__box { margin: 0 0 10px; }
+.ask__box { margin: 0 0 10px; overflow-y: auto; }

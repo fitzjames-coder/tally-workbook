@@ -118,10 +118,12 @@ const path = require('path');
   const block = await page.locator('.copybox').innerText();
   console.log('4 ASK BLOCK >>>\n' + block + '<<<');
   await page.locator('#ask-question').fill('2c: where do I find User Parameters?');
+  say('4 preview shows the question', (await page.locator('.copybox').innerText()).trimEnd().endsWith('My question:\n2c: where do I find User Parameters?'));
   await overflow('ask sheet 390'); await shot('e4-ask');
   await page.getByRole('button', { name: 'Copy text' }).click(); await page.waitForSelector('.copied');
   const c2 = await clipText();
   say('4 clipboard: starts with block, ends with question', [c2.startsWith(block.trimEnd().split('\n')[0]), c2.trimEnd().endsWith('My question:\n2c: where do I find User Parameters?')]);
+  await page.locator('#ask-question').fill('2c: where exactly?'); say('4b question changed after copying: Copied line gone, left button', [await page.locator('.copied').count(), await page.locator('.sheet .btn--cream').innerText()]);
   await page.locator('.sheet .btn--cream').click();
 
   // 5 Ask on the hand method, and on step 1 (only-if line ticked)

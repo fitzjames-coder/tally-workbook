@@ -76,8 +76,8 @@ export function KitsProvider({ children }) {
       const result = await work()
       keep(change(latest.current, result))
       return true
-    } catch {
-      setNotice('errSave')
+    } catch (err) {
+      setNotice(typeof err?.notice === 'string' ? err.notice : 'errSave')
       await load(true) // show what the server really holds
       return false
     } finally {
@@ -120,7 +120,7 @@ export function KitsProvider({ children }) {
   // A newer version of a kit: the instructions change, ticks and notes stay.
   // Answers true when it worked.
   const updateKit = useCallback((kit, row) =>
-    act(kit.id, () => replaceKit(kit.id, row), (all, saved) => {
+    act(kit.id, () => replaceKit(kit.id, row, kit.kit_version), (all, saved) => {
       const next = all.map(k => (k.id === kit.id ? { ...k, ...saved, ticks: k.ticks, notes: k.notes } : k))
       // Newest change first, as the list arrives from the server.
       const mine = next.find(k => k.id === kit.id)

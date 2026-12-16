@@ -530,3 +530,4 @@ a { color: var(--deep); }
 .phase--gone .phase__head { background: var(--peri); color: var(--dark); }
 .phase--gone .phase__label { color: var(--dark); }
 .notes__kept { margin: 0; padding: 8px 10px; border: 1px solid var(--peri); border-radius: 8px; background: var(--paper, #FBF9F4); font-size: 0.92rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+.found__head .pill { white-space: normal; overflow-wrap: anywhere; }

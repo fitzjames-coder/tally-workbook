@@ -80,6 +80,13 @@ export function exportText(kit, numbers, count, t, noteOf) {
     out.push('', phaseHead(phase, numbers[i], count, t, ticked))
     out.push(...phaseBody(phase, numbers[i], t, ticked, noteOf(phase), false))
   })
+  // Notes written on a big step that a newer version took out still go along.
+  for (const gone of partsOf(kit.content?.removed_phases)) {
+    if (typeof gone.key !== 'string') continue
+    const note = noteOf({ key: gone.key })
+    if (typeof note !== 'string' || !note.trim()) continue
+    out.push('', t('removedPhase') + ' · ' + String(gone.title ?? gone.key), t('myNotes') + ': ' + indent(note.trim(), '    '))
+  }
   return out.join('\n') + '\n'
 }
 

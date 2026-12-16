@@ -39,7 +39,7 @@ const path = require('path');
     const body = () => { const b = JSON.parse(req.postData()); return Array.isArray(b) ? b[0] : b; };
     if (mode === 'savefail' && m !== 'GET') return json(500, { message: 'stand-in failure' });
     if (table === 'workbook_kits') {
-      if (m === 'GET' && eq('id')) { const k = kits.find(x => x.id === eq('id')); return k ? json(200, k) : json(406, { code: 'PGRST116', message: 'no rows' }); }
+      if (m === 'GET' && eq('id')) { const k = kits.find(x => x.id === eq('id')); const one = (req.headers()['accept'] || '').includes('pgrst.object'); return k ? json(200, one ? k : [k]) : one ? json(406, { code: 'PGRST116', message: 'no rows' }) : json(200, []); }
       if (m === 'GET') return json(200, kits);
       if (m === 'POST') { const row = { id: 'kit-' + nextId++, list: 'active', updated_at: new Date().toISOString(), ...body() }; if (!kits.some(k => k.id === row.id)) kits.unshift(row); return json(201, row); }
       if (m === 'PATCH' && url.searchParams.get('group_name')) {
@@ -48,7 +48,7 @@ const path = require('path');
         lastIn = list; if (patchDelay) await new Promise(r => setTimeout(r, patchDelay));
         const b = body(); const hit = kits.filter(x => list.includes(x.group_name)); hit.forEach(x => Object.assign(x, b)); return json(200, hit.map(x => ({ id: x.id })));
       }
-      if (m === 'PATCH') { const k = kits.find(x => x.id === eq('id')); if (!k) return json(406, { code: 'PGRST116', message: 'no rows' }); const b = body(); lastPatch = b; Object.assign(k, b); return json(200, k); }
+      if (m === 'PATCH') { const k = kits.find(x => x.id === eq('id') && (!url.searchParams.get('kit_version') || x.kit_version === eq('kit_version'))); if (!k) return json(406, { code: 'PGRST116', message: 'no rows' }); const b = body(); lastPatch = b; Object.assign(k, b); return json(200, k); }
       if (m === 'DELETE') { const id = eq('id'); kits = kits.filter(x => x.id !== id); ticks = ticks.filter(x => x.kit_id !== id); notes = notes.filter(x => x.kit_id !== id); return empty(204); }
     }
     if (table === 'workbook_ticks') {
@@ -161,14 +161,40 @@ const path = require('path');
   say('3 tags', await page.locator('.vtag').allInnerTexts());
   say('3 note back on big step 2', await page.locator('#phase-2 .notes__box').inputValue());
 
+  say('3 tags with back', await page.locator('.vtag').allInnerTexts());
+
   // 4 the update after a lost answer: sent again, one row
   await page.getByRole('button', { name: 'Back' }).click(); await page.waitForSelector('.tabs');
   loseNext = 1; await newKit(); await clip(v('1.3', [P1b, P2, P3c])); await page.getByRole('button', { name: 'Paste' }).click(); await page.waitForSelector('.found');
   await page.getByRole('button', { name: 'Update kit' }).click(); await page.waitForSelector('.phase', { timeout: 20000 });
   say('4 lost answer: rows, version', [kits.length, kits[0].kit_version]);
 
-  // 5 German
+  // 4b every answer lost: the kit still opens once the list holds the new version
   await page.getByRole('button', { name: 'Back' }).click(); await page.waitForSelector('.tabs');
+  loseNext = 3; await newKit(); await clip(v('1.3.1', [P1b, P2, P3c])); await page.getByRole('button', { name: 'Paste' }).click(); await page.waitForSelector('.found');
+  await page.getByRole('button', { name: 'Update kit' }).click(); await page.waitForSelector('.phase', { timeout: 40000 });
+  say('4b every answer lost: opened, version, notice', [await page.locator('.kupdate').innerText(), kits[0].kit_version, await page.locator('.note--red').count()]);
+  loseNext = 0;
+
+  // 4c changed on another phone meanwhile: turned down, nothing overwritten
+  await page.getByRole('button', { name: 'Back' }).click(); await page.waitForSelector('.tabs');
+  kits[0].kit_version = '7.0'; await newKit(); await clip(v('2.0', [P1b, P3c])); await page.getByRole('button', { name: 'Paste' }).click(); await page.waitForSelector('.found');
+  await page.getByRole('button', { name: 'Update kit' }).click(); await page.waitForTimeout(1500);
+  say('4c stale: notice, server version', [await page.locator('.note--red').first().innerText(), kits[0].kit_version]);
+  kits[0].kit_version = '1.3.1'; await page.getByRole('button', { name: 'Back' }).click(); await page.reload({ waitUntil: 'networkidle' }); await page.waitForSelector('.tabs');
+
+  // 4d versions: 1.3.10 as a bare number is newer than 1.3.1; 1.3.1.0 is the same as 1.3.1
+  await newKit(); await clip(v('1.3.1.0', [P1b, P2, P3c])); await page.getByRole('button', { name: 'Paste' }).click(); await page.waitForTimeout(300);
+  say('4d 1.3.1.0 vs 1.3.1', await problem());
+  await clip(v('1.3.1-beta', [P1b, P2, P3c])); await page.getByRole('button', { name: 'Paste' }).click(); await page.waitForTimeout(300);
+  say('4d 1.3.1-beta vs 1.3.1', await problem());
+  // a changed command box counts as changed
+  const P3d = { ...P3c, steps: [{ key: '3a', text: 'Drill two holes.', boxes: [{ label: 'Bit', text: '6 mm' }] }, { key: '3c', text: 'Check it is level.' }] };
+  await clip(v('1.3.2', [P1b, P2, P3d])); await page.getByRole('button', { name: 'Paste' }).click(); await page.waitForSelector('.found');
+  say('4d box change counted', await page.innerText('.found__facts'));
+  await page.getByRole('button', { name: 'Cancel' }).click(); await page.getByRole('button', { name: 'Back' }).click(); await page.waitForSelector('.tabs');
+
+  // 5 German
   await page.locator('.strip__lang', { hasText: 'DE' }).click();
   await page.locator('.bar__new').click(); await page.waitForSelector('.way');
   await clip(v('1.4', [P1b, P3c])); await page.getByRole('button', { name: 'Einfügen' }).click(); await page.waitForSelector('.found');
@@ -177,6 +203,21 @@ const path = require('path');
   say('5 German band, tags', [await page.innerText('.kupdate'), await page.locator('.vtag').allInnerTexts(), await page.locator('.phase--gone .phase__label').allInnerTexts()]);
   await overflow('kit de 320'); await shot('e5-de-kit', true);
   await page.setViewportSize({ width: 390, height: 844 });
+
+  // 6 Export carries the note on a removed big step
+  await page.locator('.strip__lang', { hasText: 'EN' }).click();
+  await page.locator('.kexport').click(); await page.waitForSelector('.sheet');
+  say('6 export end', (await page.locator('.sheet pre').innerText()).split('\n').slice(-4));
+  await page.keyboard.press('Escape');
+
+  // 7 order kept over several updates: v2.1 drops 1c (after 1b, crossed out), v2.2 drops 1a
+  await page.getByRole('button', { name: 'Back' }).click(); await page.waitForSelector('.tabs');
+  await newKit(); await clip(v('2.1', [{ ...P1b, steps: [{ key: '1a', text: 'Measure the wall.' }, { key: '1d', text: 'Label both parts.' }] }, P3c])); await page.getByRole('button', { name: 'Paste' }).click(); await page.waitForSelector('.found');
+  await page.getByRole('button', { name: 'Update kit' }).click(); await page.waitForSelector('.phase', { timeout: 8000 }); await page.getByRole('button', { name: 'Back' }).click(); await page.waitForSelector('.tabs');
+  await newKit(); await clip(v('2.2', [{ ...P1b, steps: [{ key: '1d', text: 'Label both parts.' }] }, P3c])); await page.getByRole('button', { name: 'Paste' }).click(); await page.waitForSelector('.found');
+  await page.getByRole('button', { name: 'Update kit' }).click(); await page.waitForSelector('.phase', { timeout: 8000 });
+  say('7 big step 1 order', await page.locator('.phase').first().locator('.chip').allInnerTexts());
+  say('7 big step order', await page.locator('.phase__title').allInnerTexts());
 
   console.log('PROBLEMS: ' + JSON.stringify(problems));
   await browser.close();

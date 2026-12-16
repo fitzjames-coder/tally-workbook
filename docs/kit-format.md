@@ -99,11 +99,19 @@ older one, is turned down. The kit keeps its list, its group, your ticks and
 your notes, because ticks are stored by line key and notes by big-step key.
 
 So a line keeps its key from one version to the next when it means the same
-thing. A line or big step whose key is gone is shown crossed out in its old
+thing. Write the version in quotes ("1.10"); a bare number is read as it is
+written. 1.0, 1.0.0 and 1.00 count as the same version, and 1.0-beta is
+older than 1.0. A version is at most 20 characters. A line or big step whose key is gone is shown crossed out in its old
 place, tagged with the version that took it out. A key that is new is tagged
-new, and a key whose text changed is tagged changed. Crossed-out lines count
+new, and a line whose text, command boxes, "only if" or checkpoint items
+changed is tagged changed. A key that an earlier version took out and this
+one brings back is tagged back, and keeps the tick it had. Crossed-out lines count
 nothing.
 
 The app stores what it needs for this beside the kit's own fields: `update`,
-`removed` and `removed_phases`. They are not part of a kit file, a kit file
-that carries them has them dropped on import, and Share leaves them out.
+`removed` and `removed_phases`. They are not part of a kit file, and a kit file
+that carries them has them dropped on import. Share, when it comes, must
+leave them out. The server takes an update only if it still holds the
+version the phone saw, so an older file can never overwrite a kit updated
+on another phone. Notes on a big step that was taken out still go out with
+Export.

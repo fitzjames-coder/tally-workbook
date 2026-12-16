@@ -33,6 +33,7 @@ export default function NewKit({ onBack, onAbout, onDone }) {
   const filePicker = useRef(null)
   const sent = useRef(null)     // the id of the row this screen last asked to add
   const sampleId = useRef(null) // one id for the sample, however often it is asked for
+  const updating = useRef(null) // { id, version }: the update this screen last asked for
 
   const locked = saved || busyId !== null || state !== 'ready' // nothing is added while offline or busy
   const haveSample = kits.some(k => k.source === SAMPLE_SOURCE)
@@ -45,6 +46,13 @@ export default function NewKit({ onBack, onAbout, onDone }) {
       sent.current = null
       clearNotice()
       onDone()
+    }
+    // The same for an update: once the list holds the new version, it got there.
+    const u = updating.current
+    if (u && kits.some(k => k.id === u.id && k.kit_version === u.version)) {
+      updating.current = null
+      clearNotice()
+      onDone(u.id)
     }
   }, [kits, clearNotice, onDone])
 
@@ -66,6 +74,7 @@ export default function NewKit({ onBack, onAbout, onDone }) {
   function take(raw, byHand = false) {
     clearNotice()
     sent.current = null // an earlier try no longer decides when this screen is done
+    updating.current = null
     const result = readKit(raw)
     if (!result.ok) {
       setFound(null)
@@ -113,8 +122,10 @@ export default function NewKit({ onBack, onAbout, onDone }) {
       if (turnedDown) { setFound(null); setProblem(turnedDown); return }
       const row = rowFromKit(found.kit)
       row.content = mergeVersion(twin.content, found.kit).content
+      if (!row.source && twin.source) row.source = twin.source // the built-in sample stays the sample
+      updating.current = { id: twin.id, version: row.kit_version }
       const ok = await updateKit(twin, row)
-      if (ok) onDone(twin.id)
+      if (ok && updating.current?.id === twin.id) { updating.current = null; onDone(twin.id) }
       return
     }
     sent.current = found.rowId

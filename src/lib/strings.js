@@ -110,6 +110,9 @@ export const STRINGS = {
     tagRemoved: 'Removed in v{version}',
     tagNew: 'New in v{version}',
     tagChanged: 'Changed in v{version}',
+    tagBack: 'Back in v{version}',
+    checkpointWord: 'Checkpoint',
+    errKitStale: 'This kit was changed on another device. Read the file again to see what it would change.',
     removedPhase: 'Removed big step',
     errKitFile: 'The file could not be read.',
 
@@ -279,6 +282,9 @@ export const STRINGS = {
     tagRemoved: 'Entfernt in v{version}',
     tagNew: 'Neu in v{version}',
     tagChanged: 'Geändert in v{version}',
+    tagBack: 'Wieder da in v{version}',
+    checkpointWord: 'Kontrollpunkt',
+    errKitStale: 'Dieses Kit wurde auf einem anderen Gerät geändert. Lies die Datei noch einmal ein, um zu sehen, was sie ändern würde.',
     removedPhase: 'Entfernter großer Schritt',
     errKitFile: 'Die Datei konnte nicht gelesen werden.',
 

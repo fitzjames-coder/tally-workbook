@@ -10,6 +10,11 @@ export function listenForAppend(kitId, phaseKey, add) {
   return () => { if (boxes.get(key) === add) boxes.delete(key) }
 }
 
+// true when that big step's notes box is open on screen right now.
+export function isOpenBox(kitId, phaseKey) {
+  return boxes.has(kitId + '|' + phaseKey)
+}
+
 // true when an open notes box took the text.
 export function appendToNote(kitId, phaseKey, text) {
   const add = boxes.get(kitId + '|' + phaseKey)

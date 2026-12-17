@@ -3,6 +3,7 @@ import { storedUserId } from './session'
 import { forgetAllGroups } from './groupMemory'
 import { withTimeout } from './withTimeout'
 import { heardFromServer, wakeConnection, wakeIfQuiet } from './connection'
+import { isOpenBox } from './noteAppend'
 
 // Workbook's own tables only. Each row belongs to the account that made
 // it; the database lets an account reach nothing but its own rows, and
@@ -11,6 +12,7 @@ import { heardFromServer, wakeConnection, wakeIfQuiet } from './connection'
 const DATA_TIMEOUT_MS = 8000
 const CACHE_KEY = 'workbook-kits-cache'
 const DRAFTS_KEY = 'workbook-note-drafts'
+const TICKS_KEY = 'workbook-tick-outbox'
 const KIT_COLUMNS = 'id,title,kit_version,source,language,list,group_name,content,updated_at'
 
 export const LISTS = ['active', 'pinned', 'archived']
@@ -57,6 +59,7 @@ export function clearKitCache() {
   try {
     localStorage.removeItem(CACHE_KEY)
     localStorage.removeItem(DRAFTS_KEY)
+    localStorage.removeItem(TICKS_KEY)
   } catch { /* storage blocked */ }
   forgetAllGroups()
 }
@@ -144,7 +147,7 @@ export function isUnreachable(err) {
 export async function loadKits() {
   if (!navigator.onLine) {
     const cached = readCache()
-    if (cached) return { kits: cached, saved: true }
+    if (cached) return { kits: withPendingTicks(cached), saved: true }
   }
   try {
     const [kits, ticks, notes] = await Promise.all([
@@ -162,13 +165,16 @@ export async function loadKits() {
       if (!notesOf.has(n.kit_id)) notesOf.set(n.kit_id, Object.create(null)) // no built-in names in the way while it is filled
       notesOf.get(n.kit_id)[n.phase_key] = n.body
     }
-    const full = kits.map(k => ({ ...k, ticks: ticksOf.get(k.id) || [], notes: notesOf.get(k.id) || {} }))
-    saveCache(full)
+    // Ticks made on this phone that the server doesn't have yet are shown
+    // as you left them until they have been sent (P14).
+    const full = withPendingTicks(kits.map(k => ({ ...k, ticks: ticksOf.get(k.id) || [], notes: notesOf.get(k.id) || {} })))
     pruneNoteDrafts(full)
+    pruneTicks(full)
+    saveCache(full)
     return { kits: full, saved: false }
   } catch (err) {
     const cached = isUnreachable(err) ? readCache() : null
-    if (cached) return { kits: cached, saved: true }
+    if (cached) return { kits: withPendingTicks(cached), saved: true }
     throw err
   }
 }
@@ -248,6 +254,9 @@ export async function deleteKit(id) {
   const texts = readDrafts()
   const mine = Object.keys(texts).filter(key => key.split('|')[0] === id)
   if (mine.length) { for (const key of mine) delete texts[key]; writeDrafts(texts) }
+  const ops = readTicks()
+  const waiting = Object.keys(ops).filter(key => key.slice(0, key.indexOf('|')) === id)
+  if (waiting.length) { for (const key of waiting) delete ops[key]; writeTicks(ops) }
 }
 
 // A tick is one row; removing the tick removes the row. Ticking a line
@@ -331,4 +340,148 @@ function pruneNoteDrafts(kits) {
   if (stale.length === 0) return
   for (const key of stale) delete texts[key]
   writeDrafts(texts)
+}
+
+
+// Ticks made without a connection (P14, ruled Alpha): each is kept on this
+// phone as the latest wish for that line, ticked or not, and sent once the
+// connection is back. Like the saved copy, it belongs to one account.
+function readTicks() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(TICKS_KEY) || 'null')
+    const owner = storedUserId()
+    return saved && owner && saved.owner === owner && saved.ops && typeof saved.ops === 'object' ? saved.ops : {}
+  } catch { return {} }
+}
+function writeTicks(ops) {
+  try {
+    if (Object.keys(ops).length === 0) localStorage.removeItem(TICKS_KEY)
+    else {
+      const text = JSON.stringify({ owner: storedUserId(), ops })
+      // Like unsent notes, unsent ticks matter more than the saved list.
+      try { localStorage.setItem(TICKS_KEY, text) } catch { localStorage.removeItem(CACHE_KEY); localStorage.setItem(TICKS_KEY, text) }
+    }
+  } catch { /* storage full or blocked */ }
+}
+const tickKey = (kitId, stepKey) => kitId + '|' + stepKey
+export function queueTick(kitId, stepKey, on) {
+  const ops = readTicks()
+  ops[tickKey(kitId, stepKey)] = !!on
+  writeTicks(ops)
+}
+// Forgets a tick once exactly this wish has reached the server; a newer one stays.
+export function dropTick(kitId, stepKey, on) {
+  const ops = readTicks()
+  const key = tickKey(kitId, stepKey)
+  if (!(key in ops) || ops[key] !== !!on) return
+  delete ops[key]
+  writeTicks(ops)
+}
+function withPendingTicks(kits) {
+  const ops = readTicks()
+  if (Object.keys(ops).length === 0) return kits
+  return kits.map(k => {
+    let ticks = Array.isArray(k.ticks) ? k.ticks : []
+    let changed = false
+    for (const [key, on] of Object.entries(ops)) {
+      const cut = key.indexOf('|')
+      if (key.slice(0, cut) !== k.id) continue
+      const step = key.slice(cut + 1)
+      const has = ticks.includes(step)
+      if (on && !has) { ticks = [...ticks, step]; changed = true }
+      if (!on && has) { ticks = ticks.filter(x => x !== step); changed = true }
+    }
+    return changed ? { ...k, ticks } : k
+  })
+}
+// Ticks for kits that no longer exist are thrown away.
+function pruneTicks(kits) {
+  const ops = readTicks()
+  const ids = new Set(kits.map(k => k.id))
+  const stale = Object.keys(ops).filter(key => !ids.has(key.slice(0, key.indexOf('|'))))
+  if (stale.length === 0) return
+  for (const key of stale) delete ops[key]
+  writeTicks(ops)
+}
+// How many ticks and notes are waiting on this phone to be sent.
+export function waitingCount() {
+  return Object.keys(readTicks()).length + Object.keys(readDrafts()).length
+}
+
+// A refusal that will never change (the kit is gone, or the database's lock
+// says no), as against a passing one (a busy server, an expired login).
+// Any 4xx but a lapsed login, a timeout or "too many" will never pass.
+const refusedForGood = (err) => !isUnreachable(err) && ((err?.status >= 400 && err?.status < 500 && ![401, 408, 429].includes(err.status)) || err?.code === '42501' || err?.code === '23503')
+
+// The one sender for everything waiting on this phone (Step 8a). Only one
+// runs at a time; asking while it runs waits for it. Before each send it
+// reads that line's newest wish again, so a change made meanwhile is never
+// overwritten by an older one, and it goes round until nothing is left.
+// owner: the account it started for; it stops as soon as that changes.
+// on.note(kitId, phaseKey, body): a note reached the server.
+// on.refused(): something was refused for good and dropped.
+// Settles with 'ok' when everything went, 'offline' when the server couldn't
+// be reached, or 'error' when it answered with a passing error (a busy
+// server, a lapsed login): what is left stays waiting. Never rejects.
+let sending = null
+const notesInFlight = new Map() // "kitId|phaseKey" -> the send of that note now running
+export function syncWaiting(owner, on = {}) {
+  if (sending) return sending
+  sending = (async () => {
+    // Waits a moment first: with nothing to send, the run would otherwise
+    // end before `sending` is set, and stay marked as running for good.
+    await null
+    const done = new Set() // notes this round has tried and must not try again
+    let last = null, again = 0 // the same tick over and over means the phone can't store its removal
+    try {
+      for (;;) {
+        if (!owner || storedUserId() !== owner) return 'error'
+        const ops = readTicks()
+        const tick = Object.keys(ops)[0]
+        if (tick !== undefined) {
+          if (tick === last && ops[tick] === again.want && ++again.n > 3) return 'error'
+          if (tick !== last || ops[tick] !== again.want) { last = tick; again = { want: ops[tick], n: 1 } }
+          const cut = tick.indexOf('|')
+          const kitId = tick.slice(0, cut), stepKey = tick.slice(cut + 1), want = ops[tick]
+          try {
+            await setTick(kitId, stepKey, want)
+            dropTick(kitId, stepKey, want) // only if the wish is still the same
+          } catch (err) {
+            if (!refusedForGood(err)) return isUnreachable(err) ? 'offline' : 'error'
+            dropTick(kitId, stepKey, want)
+            on.refused?.()
+          }
+          continue
+        }
+        const texts = readDrafts()
+        const key = Object.keys(texts).find(k => !done.has(k) && !isOpenBox(k.slice(0, k.indexOf('|')), k.slice(k.indexOf('|') + 1)))
+        if (key === undefined) return 'ok'
+        done.add(key)
+        const cut = key.indexOf('|')
+        const kitId = key.slice(0, cut), phaseKey = key.slice(cut + 1), body = texts[key]
+        if (typeof body !== 'string') continue
+        const send = saveNote(kitId, phaseKey, body)
+        notesInFlight.set(key, send)
+        try {
+          await send
+          if (noteDraft(kitId, phaseKey) === body) { dropNoteDraft(kitId, phaseKey, body); on.note?.(kitId, phaseKey, body) }
+        } catch (err) {
+          if (!refusedForGood(err)) return isUnreachable(err) ? 'offline' : 'error'
+          dropNoteDraft(kitId, phaseKey, body)
+          on.refused?.()
+        } finally {
+          notesInFlight.delete(key)
+        }
+      }
+    } finally {
+      sending = null
+    }
+  })()
+  return sending
+}
+// An open notes box waits for a background send of its own note first, so
+// its newer text always lands last.
+export function noteSendDone(kitId, phaseKey) {
+  const send = notesInFlight.get(kitId + '|' + phaseKey)
+  return send ? send.then(() => {}, () => {}) : Promise.resolve()
 }

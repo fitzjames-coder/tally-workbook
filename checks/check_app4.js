@@ -134,7 +134,7 @@ const path = require('path');
 
   mode = 'savefail';
   await row('Bring the water').click(); await page.waitForSelector('.note--red');
-  say('J tick refused: notice, ticked, server', [await page.innerText('.note--red'), await row('Bring the water').locator('input').isChecked(), ticks.length]);
+  say('J tick refused by a 500: notice, still ticked and waiting (Step 8a), server', [await page.innerText('.note--red'), await row('Bring the water').locator('input').isChecked(), ticks.length]);
   await box(3).fill('Peeled under running water'); await page.waitForSelector('#phase-3 .notes__state button', { timeout: 5000 });
   say('K note refused', await state(3).innerText()); say('K text still in the box', await box(3).inputValue());
   mode = 'ok';
@@ -164,15 +164,15 @@ const path = require('path');
   // Typed, then the app is closed before it could be saved.
   mode = 'savefail'; await box(3).fill('Typed, then the app closed'); mode = 'ok';
   await page.reload({ waitUntil: 'networkidle' }); await open();
-  say('K5 after reopening the app: box', await box(3).inputValue()); await saved(3); say('K5 server', noteOnServer('3'));
+  say('K5 after reopening the app: box', await box(3).inputValue()); for (let i = 0; i < 50 && noteOnServer('3') !== 'Typed, then the app closed'; i++) await page.waitForTimeout(100); say('K5 server (sent by the app on opening, Step 8a)', noteOnServer('3'));
 
   mode = 'down';
   await row('Bring the water').click(); await page.waitForSelector('.note:not(.note--red)', { timeout: 15000 });
   say('L connection lost on tick: notes', await page.locator('.note').allInnerTexts());
-  say('L tick taken back, ticks off, notes read-only', [await row('Bring the water').locator('input').isChecked(), await row('Bring the water').locator('input').isDisabled(), await box(1).getAttribute('readonly') !== null]);
+  say('L tick kept and waiting (Step 8a), ticks on, notes writable', [await row('Bring the water').locator('input').isChecked(), await row('Bring the water').locator('input').isDisabled(), await box(1).getAttribute('readonly') !== null]);
   await shot('k2-offline');
   mode = 'ok'; await page.evaluate(() => window.dispatchEvent(new Event('online'))); await page.waitForSelector('.note:not(.note--red)', { state: 'detached', timeout: 15000 });
-  say('L back online: ticks on, red notice gone', [!(await row('Bring the water').locator('input').isDisabled()), await page.locator('.note--red').count() === 0]);
+  await page.waitForTimeout(1500); say('L back online: ticks on, red notice gone, waiting tick sent', [!(await row('Bring the water').locator('input').isDisabled()), await page.locator('.note--red').count() === 0, ticks.length]);
 
   await page.getByRole('button', { name: 'Deutsch' }).click();
   say('M German heads', await page.locator('.phase__label').allInnerTexts()); say('M German bands', await page.locator('.band b').allInnerTexts()); say('M German notes label', await page.locator('.notes__label').first().innerText());
@@ -185,13 +185,14 @@ const path = require('path');
 
   mode = 'down';
   await page.reload({ waitUntil: 'domcontentloaded' }); await page.waitForSelector('.kit', { timeout: 15000 }); await open();
-  say('O opened with no connection: note', await page.innerText('.note')); say('O ticks shown, switched off', [await page.locator('.tick:checked').count(), await page.locator('.tick').first().isDisabled()]);
+  say('O opened with no connection: note', await page.innerText('.note')); say('O ticks shown, still on (Step 8a)', [await page.locator('.tick:checked').count(), await page.locator('.tick').first().isDisabled()]);
   say('O notes shown', [await box(1).inputValue(), await box(2).inputValue(), await box(3).inputValue()]);
   say('O names read aloud', [await page.locator('#phase-2 .band--green').innerText(), await page.locator('#phase-2 .band--green').evaluate(el => el.textContent)]);
   mode = 'ok'; await page.evaluate(() => window.dispatchEvent(new Event('online'))); await page.waitForSelector('.note', { state: 'detached', timeout: 15000 });
 
   for (let left = await page.locator('.tick:not(:checked)').count(); left > 0; left--) await page.locator('.tick:not(:checked)').first().click();
-  await page.waitForTimeout(400);
+  // One sender sends them in turn (Step 8a), so give it a moment.
+  for (let i = 0; i < 100 && ticks.length < 10; i++) await page.waitForTimeout(100);
   say('P all ticked: counts, server rows', [await page.locator('.phase__count').allInnerTexts(), ticks.length]);
   await back(); say('P list card', (await page.innerText('.kit')).split('\n').filter(Boolean).slice(2, 4));
   await shot('k4-list-done');

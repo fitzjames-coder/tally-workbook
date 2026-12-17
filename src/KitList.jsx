@@ -241,7 +241,7 @@ const NEW = '\u0000new' // cannot be a group name: names are cleaned text
 
 export default function KitList({ tab, onTab, onOpen }) {
   const { t } = useLang()
-  const { kits, state, saved, busyId, notice, groupsNo, load, move, regroup, renameGroup, remove } = useKits()
+  const { kits, state, saved, busyId, notice, waiting, groupsNo, load, move, regroup, renameGroup, remove } = useKits()
   const [askDelete, setAskDelete] = useState(null)
   const [grouping, setGrouping] = useState(null) // the kit whose group is being chosen
   const closeGroup = useCallback(() => setGrouping(null), [])
@@ -317,7 +317,7 @@ export default function KitList({ tab, onTab, onOpen }) {
 
   return (
     <>
-      {saved && state === 'ready' && <p className="note" role="status">{t('offlineSaved')} <button type="button" className="note__btn" onClick={() => load()}>{t('retry')}</button></p>}
+      {saved && state === 'ready' && <p className="note" role="status">{waiting ? t('offlineSavedWaiting', { n: waiting }) : t('offlineSaved')} <button type="button" className="note__btn" onClick={() => load()}>{t('retry')}</button></p>}
       {notice && <p className="note note--red" role="alert">{t(notice)}</p>}
 
       <div className="tabs">

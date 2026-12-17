@@ -11,7 +11,7 @@ const path = require('path');
   page.on('pageerror', e => problems.push('pageerror: ' + String(e).slice(0, 200)));
 
   // Stand-in database. mode: ok | down (unreachable) | savefail (writes refused)
-  let kits = [], ticks = [], notes = []; let lastIn = null; let lastPatch = null; let patchDelay = 0; let mode = 'ok'; let nextId = 1; const calls = []; let noteDelay = 0; let noteFailNext = 0; let loseNext = 0; let brokenLine = false; const healthCalls = []; const callLog = []; const t00 = Date.now();
+  let kits = [], ticks = [], notes = []; let lastIn = null; let lastPatch = null; let patchDelay = 0; let mode = 'ok'; let nextId = 1; const calls = []; let noteDelay = 0; let tickDelay = 0; let writesLost = false; let fail500 = 0; let noteFailNext = 0; let loseNext = 0; let brokenLine = false; const healthCalls = []; const callLog = []; const t00 = Date.now();
   const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' };
 
   // The harmless read the app sends first. brokenLine: answers are lost until one READ has failed (then the phone falls back).
@@ -51,7 +51,10 @@ const path = require('path');
       if (m === 'PATCH') { const k = kits.find(x => x.id === eq('id') && (!url.searchParams.get('kit_version') || x.kit_version === eq('kit_version'))); if (!k) return json(406, { code: 'PGRST116', message: 'no rows' }); const b = body(); lastPatch = b; Object.assign(k, b); return json(200, k); }
       if (m === 'DELETE') { const id = eq('id'); kits = kits.filter(x => x.id !== id); ticks = ticks.filter(x => x.kit_id !== id); notes = notes.filter(x => x.kit_id !== id); return empty(204); }
     }
+    if (m !== 'GET' && writesLost) return route.abort('connectionreset');
+    if (m !== 'GET' && fail500 > 0) { fail500--; return json(500, { message: 'stand-in 500' }); }
     if (table === 'workbook_ticks') {
+      if (m !== 'GET' && tickDelay) await new Promise(r => setTimeout(r, tickDelay));
       if (m === 'GET') return json(200, page_(ticks));
       if (m === 'POST') { const b = body(); if (!kits.some(k => k.id === b.kit_id)) return json(403, { code: '42501', message: 'row-level security' }); if (!ticks.some(x => x.kit_id === b.kit_id && x.step_key === b.step_key)) ticks.push({ kit_id: b.kit_id, step_key: b.step_key }); return empty(201); }
       if (m === 'DELETE') { const k = eq('kit_id'), sk = eq('step_key'); ticks = ticks.filter(x => !(x.kit_id === k && x.step_key === sk)); return empty(204); }
@@ -173,6 +176,48 @@ const path = require('path');
   say('7 German band and note state', [await band(), await state(1).innerText()]);
   await page.setViewportSize({ width: 320, height: 640 }); await overflow('kit offline de 320'); await shot('o7-de-320', true);
   await goOnline(); await page.waitForTimeout(4000);
+  // 8 races the review found (Step 8a fixes)
+  await page.locator('.strip__lang', { hasText: 'EN' }).click();
+  await page.setViewportSize({ width: 390, height: 844 });
+  ticks = []; notes = [];
+  kits = [kit('k1', 'Offline kit', '2026-12-17T10:00:00Z', null), kit('k3', 'Third kit', '2026-12-15T10:00:00Z', null)];
+  await page.reload({ waitUntil: 'networkidle' }); await page.waitForSelector('.tabs');
+  // 8a: two ticks waiting; back online with slow writes; untick the second meanwhile
+  await goOffline(); await page.reload({ waitUntil: 'domcontentloaded' }); await page.waitForSelector('.tabs', { timeout: 40000 });
+  await page.locator('.kit', { hasText: 'Offline kit' }).locator('.kit__open').click(); await page.waitForSelector('.phase');
+  await tickBox('k1a').check(); await tickBox('k1b').check(); await page.waitForTimeout(200);
+  tickDelay = 1500; await goOnline(); await page.waitForTimeout(800);
+  await tickBox('k1b').uncheck(); await page.waitForTimeout(6000); tickDelay = 0;
+  say('8a screen vs server', [[await tickBox('k1a').isChecked(), await tickBox('k1b').isChecked()], sorted2(ticks.map(t => t.step_key))]);
+  await back();
+  // 8b: notes waiting in two kits; while the first is slow, open the other and write newer text
+  await goOffline(); await page.reload({ waitUntil: 'domcontentloaded' }); await page.waitForSelector('.tabs', { timeout: 40000 });
+  await page.locator('.kit', { hasText: 'Third kit' }).locator('.kit__open').click(); await page.waitForSelector('.phase');
+  await box(1).fill('B old'); await page.waitForTimeout(1200); await back();
+  await page.locator('.kit', { hasText: 'Offline kit' }).locator('.kit__open').click(); await page.waitForSelector('.phase');
+  await box(1).fill('A old'); await page.waitForTimeout(1200); await back();
+  noteDelay = 2500; await goOnline(); await page.waitForTimeout(600);
+  await page.locator('.kit', { hasText: 'Offline kit' }).locator('.kit__open').click(); await page.waitForSelector('.phase');
+  await box(1).fill('A newer'); await page.waitForTimeout(9000); noteDelay = 0; await back(); await page.waitForTimeout(1500);
+  await page.locator('.kit', { hasText: 'Offline kit' }).locator('.kit__open').click(); await page.waitForSelector('.phase');
+  say('8b server notes, box on reopening', [sorted2(notes.map(n => n.kit_id + ':' + n.body)), await box(1).inputValue()]);
+  await back();
+  // 8c: back online but every write loses its answer: the band comes back, and it goes later
+  await goOffline(); await page.reload({ waitUntil: 'domcontentloaded' }); await page.waitForSelector('.tabs', { timeout: 40000 });
+  await page.locator('.kit', { hasText: 'Third kit' }).locator('.kit__open').click(); await page.waitForSelector('.phase');
+  await tickBox('k3a').check(); await page.waitForTimeout(200); await back();
+  writesLost = true; await goOnline(); await page.waitForTimeout(12000);
+  say('8c writes lost: band back on the list', await page.locator('.body > .note').first().innerText().catch(() => '(none)'));
+  writesLost = false; await page.evaluate(() => window.dispatchEvent(new Event('online'))); await page.waitForTimeout(6000);
+  say('8c sent once writes work', [ticks.some(t => t.step_key === 'k3a'), await page.locator('.body > .note').count()]);
+  // 8d: a passing server error keeps the tick waiting
+  await goOffline(); await page.reload({ waitUntil: 'domcontentloaded' }); await page.waitForSelector('.tabs', { timeout: 40000 });
+  await page.locator('.kit', { hasText: 'Third kit' }).locator('.kit__open').click(); await page.waitForSelector('.phase');
+  await tickBox('k3b').check(); await page.waitForTimeout(200);
+  fail500 = 1; await goOnline(); await page.waitForTimeout(4000);
+  say('8d after a 500: still ticked, waiting kept', [await tickBox('k3b').isChecked(), await page.evaluate(() => localStorage.getItem('workbook-tick-outbox'))]);
+  await page.evaluate(() => window.dispatchEvent(new Event('online'))); await page.waitForTimeout(16000);
+  say('8d sent later', ticks.some(t => t.step_key === 'k3b'));
   console.log('PROBLEMS: ' + JSON.stringify(problems.filter(p => !/ERR_INTERNET_DISCONNECTED|Failed to fetch|net::/.test(p))));
   await browser.close();
 })();

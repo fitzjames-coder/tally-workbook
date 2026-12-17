@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useLang, wordsIn } from './lib/i18n'
 import { useKits } from './KitsContext'
-import { countedKeys, dropNoteDraft, isUnreachable, keepNoteDraft, listOf, noteDraft, partsOf, progressOf, saveNote } from './lib/kits'
+import { countedKeys, dropNoteDraft, isUnreachable, keepNoteDraft, listOf, noteDraft, noteSendDone, partsOf, progressOf, saveNote } from './lib/kits'
 import { SAMPLE_SOURCE } from './lib/sampleKit'
 import Rich from './lib/richText'
 import LangStrip from './components/LangStrip'
@@ -25,7 +25,7 @@ const isWebLink = (url) => /^https?:\/\//i.test(url || '')
 // slot: this big step's place on the screen. label: what the box is called.
 function PhaseNotes({ kit, phase, slot, label, off }) {
   const { t } = useLang()
-  const { noteSaved, lostConnection, flag, hasKit, recount } = useKits()
+  const { noteSaved, lostConnection, flag, hasKit, recount, syncNo } = useKits()
   // Looked up as the kit's own entry only, whatever the big step is called.
   const kept = Object.prototype.hasOwnProperty.call(kit.notes || {}, phase.key) ? kit.notes[phase.key] : ''
   const onServer = typeof kept === 'string' ? kept : ''
@@ -51,6 +51,8 @@ function PhaseNotes({ kit, phase, slot, label, off }) {
     // connection is back (P14). Nothing is tried, so nothing fails.
     if (offNow.current) { if (alive.current) setStatus('waiting'); return }
     saving.current = true
+    // A background send of this very note goes first, so the newer text here lands last.
+    await noteSendDone(kit.id, phase.key)
     let failed = false
     // Goes round again while there is newer text and the typing has stopped.
     while (unsaved.current && !failed && timer.current === null) {
@@ -93,7 +95,7 @@ function PhaseNotes({ kit, phase, slot, label, off }) {
   // the kit, and when the connection comes back.
   useEffect(() => {
     if (!off && unsaved.current) send()
-  }, [off, send])
+  }, [off, send, syncNo])
 
   // A newer copy from the server replaces the box only when nothing typed
   // here is unsaved or on its way.
@@ -463,7 +465,7 @@ export default function KitView({ kit, onBack, onAbout, fromUpdate = false }) {
       {sheet === 'export' && <ExportSheet kit={kit} numbers={numbers} count={count} onClose={closeSheet} />}
       {sheet === 'share' && <ShareSheet kit={kit} onClose={closeSheet} />}
       {typeof sheet === 'number' && phases[sheet] && <AskSheet kit={kit} slot={sheet} numbers={numbers} count={count} onClose={closeSheet} />}
-      {sheet?.bot !== undefined && phases[sheet.bot] && <BotSheet kit={kit} slot={sheet.bot} numbers={numbers} count={count} off={saved} onClose={closeSheet} />}
+      {sheet?.bot !== undefined && phases[sheet.bot] && <BotSheet kit={kit} slot={sheet.bot} numbers={numbers} count={count} onClose={closeSheet} />}
     </div>
   )
 }

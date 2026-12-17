@@ -254,6 +254,9 @@ export async function deleteKit(id) {
   const texts = readDrafts()
   const mine = Object.keys(texts).filter(key => key.split('|')[0] === id)
   if (mine.length) { for (const key of mine) delete texts[key]; writeDrafts(texts) }
+  const ops = readTicks()
+  const waiting = Object.keys(ops).filter(key => key.slice(0, key.indexOf('|')) === id)
+  if (waiting.length) { for (const key of waiting) delete ops[key]; writeTicks(ops) }
 }
 
 // A tick is one row; removing the tick removes the row. Ticking a line
@@ -404,44 +407,73 @@ function pruneTicks(kits) {
 export function waitingCount() {
   return Object.keys(readTicks()).length + Object.keys(readDrafts()).length
 }
-// Sends every waiting tick. Answers false when the server couldn't be
-// reached (the rest stay for the next try); a tick the server refuses
-// (its kit was deleted elsewhere) is dropped. Never rejects.
-export async function sendWaitingTicks() {
-  const ops = readTicks()
-  for (const [key, on] of Object.entries(ops)) {
-    const cut = key.indexOf('|')
-    const kitId = key.slice(0, cut)
-    const stepKey = key.slice(cut + 1)
-    try {
-      await setTick(kitId, stepKey, on)
-      dropTick(kitId, stepKey, on)
-    } catch (err) {
-      if (isUnreachable(err)) return false
-      dropTick(kitId, stepKey, on)
-    }
-  }
-  return true
-}
 
-// Sends note text left on this phone for kits that aren't open (an open
-// notes box sends its own). Answers the notes that reached the server, as
-// [{ kitId, phaseKey, body }], so the screen can show them. Never rejects.
-export async function sendWaitingNotes() {
-  const done = []
-  for (const [key, body] of Object.entries(readDrafts())) {
-    const cut = key.indexOf('|')
-    const kitId = key.slice(0, cut)
-    const phaseKey = key.slice(cut + 1)
-    if (typeof body !== 'string' || isOpenBox(kitId, phaseKey)) continue
+// A refusal that will never change (the kit is gone, or the database's lock
+// says no), as against a passing one (a busy server, an expired login).
+const refusedForGood = (err) => !isUnreachable(err) && (err?.status === 403 || err?.status === 409 || err?.code === '42501' || err?.code === '23503')
+
+// The one sender for everything waiting on this phone (Step 8a). Only one
+// runs at a time; asking while it runs waits for it. Before each send it
+// reads that line's newest wish again, so a change made meanwhile is never
+// overwritten by an older one, and it goes round until nothing is left.
+// owner: the account it started for; it stops as soon as that changes.
+// on.note(kitId, phaseKey, body): a note reached the server.
+// on.refused(): something was refused for good and dropped.
+// Settles with true when everything went, false when the server couldn't
+// be reached or answered with a passing error (the rest stays). Never rejects.
+let sending = null
+const notesInFlight = new Map() // "kitId|phaseKey" -> the send of that note now running
+export function syncWaiting(owner, on = {}) {
+  if (sending) return sending
+  sending = (async () => {
+    const done = new Set() // notes this round has tried and must not try again
     try {
-      await saveNote(kitId, phaseKey, body)
-      dropNoteDraft(kitId, phaseKey, body)
-      done.push({ kitId, phaseKey, body })
-    } catch (err) {
-      if (isUnreachable(err)) break
-      // Refused: its kit is gone. pruneNoteDrafts drops it on the next load.
+      for (;;) {
+        if (!owner || storedUserId() !== owner) return false
+        const ops = readTicks()
+        const tick = Object.keys(ops)[0]
+        if (tick !== undefined) {
+          const cut = tick.indexOf('|')
+          const kitId = tick.slice(0, cut), stepKey = tick.slice(cut + 1), want = ops[tick]
+          try {
+            await setTick(kitId, stepKey, want)
+            dropTick(kitId, stepKey, want) // only if the wish is still the same
+          } catch (err) {
+            if (!refusedForGood(err)) return false
+            dropTick(kitId, stepKey, want)
+            on.refused?.()
+          }
+          continue
+        }
+        const texts = readDrafts()
+        const key = Object.keys(texts).find(k => !done.has(k) && !isOpenBox(k.slice(0, k.indexOf('|')), k.slice(k.indexOf('|') + 1)))
+        if (key === undefined) return true
+        done.add(key)
+        const cut = key.indexOf('|')
+        const kitId = key.slice(0, cut), phaseKey = key.slice(cut + 1), body = texts[key]
+        if (typeof body !== 'string') continue
+        const send = saveNote(kitId, phaseKey, body)
+        notesInFlight.set(key, send)
+        try {
+          await send
+          if (noteDraft(kitId, phaseKey) === body) { dropNoteDraft(kitId, phaseKey, body); on.note?.(kitId, phaseKey, body) }
+        } catch (err) {
+          if (!refusedForGood(err)) return false
+          dropNoteDraft(kitId, phaseKey, body)
+          on.refused?.()
+        } finally {
+          notesInFlight.delete(key)
+        }
+      }
+    } finally {
+      sending = null
     }
-  }
-  return done
+  })()
+  return sending
+}
+// An open notes box waits for a background send of its own note first, so
+// its newer text always lands last.
+export function noteSendDone(kitId, phaseKey) {
+  const send = notesInFlight.get(kitId + '|' + phaseKey)
+  return send ? send.then(() => {}, () => {}) : Promise.resolve()
 }

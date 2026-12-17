@@ -164,7 +164,7 @@ const path = require('path');
   // Typed, then the app is closed before it could be saved.
   mode = 'savefail'; await box(3).fill('Typed, then the app closed'); mode = 'ok';
   await page.reload({ waitUntil: 'networkidle' }); await open();
-  say('K5 after reopening the app: box', await box(3).inputValue()); await page.waitForTimeout(1500); say('K5 server (sent by the app on opening, Step 8a)', noteOnServer('3'));
+  say('K5 after reopening the app: box', await box(3).inputValue()); for (let i = 0; i < 50 && noteOnServer('3') !== 'Typed, then the app closed'; i++) await page.waitForTimeout(100); say('K5 server (sent by the app on opening, Step 8a)', noteOnServer('3'));
 
   mode = 'down';
   await row('Bring the water').click(); await page.waitForSelector('.note:not(.note--red)', { timeout: 15000 });

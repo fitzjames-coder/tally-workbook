@@ -133,7 +133,7 @@ export function AskSheet({ kit, slot, numbers, count, onClose }) {
 // A notes box shows plain text, so the answer's marks are taken off.
 const unmarked = (text) => String(text).replace(/\*\*([^*]+)\*\*/g, '$1').replace(/`([^`]+)`/g, '$1')
 
-export function BotSheet({ kit, slot, numbers, count, off, onClose }) {
+export function BotSheet({ kit, slot, numbers, count, onClose }) {
   const { lang, t } = useLang()
   const [question, setQuestion] = useState('')
   const [state, setState] = useState('idle') // idle | asking | answered | kept | failed

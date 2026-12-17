@@ -214,7 +214,7 @@ export default function NewKit({ onBack, onAbout, onDone }) {
         {saved && <p className="note" role="status">{t('importOffline')}</p>}
         {notice && <p className="note note--red" role="alert">{t(notice)}</p>}
 
-        <section className="card way" aria-labelledby="import-title">
+        <section className="card way way--import" aria-labelledby="import-title">
           <h2 className="card__title" id="import-title"><IconImport size={18} /> {t('importTitle')}</h2>
           <p className="card__meta">{t('importBody')}</p>
           <div className="way__row">
@@ -238,14 +238,14 @@ export default function NewKit({ onBack, onAbout, onDone }) {
           {origin === 'import' && results}
         </section>
 
-        <DirectDeposit />
-
         <BotCard locked={locked} busy={botBusy} setBusy={setBotBusy} onKit={(text) => take(text, false, 'bot')}
           onStart={() => { setOrigin('bot'); setFound(null); setProblem(null) }} onError={(error) => { setOrigin('bot'); setFound(null); setProblem({ error }) }}>
           {origin === 'bot' && results}
         </BotCard>
 
         <OtherAi />
+
+        <DirectDeposit />
 
       </main>
     </div>
@@ -308,7 +308,7 @@ function BotCard({ locked, busy, setBusy, onKit, onStart, onError, children }) {
     else onError(answer.error)
   }
   return (
-    <section className="card way" aria-labelledby="bot-title" aria-busy={busy}>
+    <section className="card way way--bot" aria-labelledby="bot-title" aria-busy={busy}>
       <h2 className="card__title" id="bot-title"><IconBot size={18} /> {t('botTitle')}</h2>
       <p className="card__meta">{t('botBody')}</p>
       <label className="notes__label" htmlFor="bot-question">{t('botLabel')}</label>
@@ -337,7 +337,7 @@ function OtherAi() {
     setState((await copyText(formatPrompt(level, kitLang))) ? 'done' : 'failed')
   }
   return (
-    <section className="card way" aria-labelledby="ai-title">
+    <section className="card way way--ai" aria-labelledby="ai-title">
       <h2 className="card__title" id="ai-title"><IconCopy size={18} /> {t('aiTitle')}</h2>
       <p className="card__meta">{t('aiBody')}</p>
       <Choice label={t('aiLevel')} options={LEVELS} value={level} onPick={(v) => { setLevel(v); setState('idle') }} labelOf={(v) => t(LEVEL_LABEL[v])} />
@@ -363,7 +363,7 @@ function DirectDeposit() {
     setState((await copyText(formatPrompt(level, kitLang, false, true))) ? 'done' : 'failed')
   }
   return (
-    <section className="card way" aria-labelledby="deposit-title">
+    <section className="card way way--deposit" aria-labelledby="deposit-title">
       <h2 className="card__title" id="deposit-title"><IconCopy size={18} /> {t('depositTitle')}</h2>
       <p className="card__meta">{t('depositBody')}</p>
       <Choice label={t('aiLevel')} options={LEVELS} value={level} onPick={(v) => { setLevel(v); setState('idle') }} labelOf={(v) => t(LEVEL_LABEL[v])} />

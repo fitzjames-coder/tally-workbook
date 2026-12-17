@@ -61,11 +61,12 @@ async function claude(system, user, maxTokens) {
   if (!r.ok) {
     const busy = r.status === 429 || r.status === 529 || r.status >= 500
     const err = new Error('claude ' + r.status)
-    err.code = busy ? 'botBusy' : r.status === 401 || r.status === 403 ? 'botNotSetUp' : r.status === 400 ? 'botNoCredit' : 'botFailed'
+    err.code = busy ? 'botBusy' : r.status === 401 || r.status === 403 ? 'botKeyRefused' : r.status === 400 ? 'botNoCredit' : 'botFailed'
     // A 400 is also what an empty balance gives; the message says which.
     if (r.status === 400) {
       try { const b = await r.json(); if (!/credit|balance|billing/i.test(b?.error?.message || '')) err.code = 'botFailed' } catch { err.code = 'botFailed' }
     }
+    console.error('bot: Claude answered ' + r.status + ' (' + err.code + ')') // the status only, never the key
     throw err
   }
   const body = await r.json()
@@ -78,7 +79,7 @@ const str = (v) => (typeof v === 'string' ? v : '')
 export default async function handler(req, res) {
   if (req.method !== 'POST') { res.status(405).json({ error: 'botFailed' }); return }
   if (!(await ownerOf(req))) { res.status(401).json({ error: 'botSignIn' }); return }
-  if (!process.env.ANTHROPIC_API_KEY) { res.status(503).json({ error: 'botNotSetUp' }); return }
+  if (!process.env.ANTHROPIC_API_KEY) { console.error('bot: ANTHROPIC_API_KEY is not set in this deployment'); res.status(503).json({ error: 'botNotSetUp' }); return }
   let b = {}
   try { b = req.body && typeof req.body === 'object' ? req.body : {} } catch { b = {} } // a body that isn't JSON
   const question = str(b.question).trim()

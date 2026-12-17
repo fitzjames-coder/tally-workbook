@@ -36,6 +36,7 @@ Every walk ends with a line `PROBLEMS: []` when nothing went wrong.
 | check_app16.js | Pause, Resume and Stop on the read-aloud buttons: place kept, screen lock and calls pause, focus after Stop, German labels |
 | check_app17.js | The Workbook bot (Step 7): a kit from the bot in the chosen level and language, errors, the format prompt in German, a question inside a kit kept as a note |
 | check_app18.js | Ticks and notes without a connection (Step 8a): kept on the phone, survive a reload, sent when back (kit closed too), a lost answer, a kit deleted elsewhere, German |
+| check_app19.js | Roadmap tab (Step 9a): four tabs in one row, import, ticks and notes, newer version, archive, delete, German. |
 | check_reader.mjs | The kit reader on good and broken kit text (bundle first, see its top lines) |
 | shot.js | Screenshots of a local HTML page at phone width |
 | make_icons.py | The placeholder home-screen icons |

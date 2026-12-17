@@ -76,7 +76,7 @@ function tryParse(block) {
 
 const OPENINGS_TRIED = 20
 
-function parseBlock(raw) {
+export function parseBlock(raw, format = KIT_FORMAT) {
   const first = raw.indexOf('{')
   const last = raw.lastIndexOf('}')
   if (first === -1) fail('errKitNotJson')
@@ -88,7 +88,7 @@ function parseBlock(raw) {
     const to = closeOf(raw, from)
     if (to === -1) return NOTHING
     const data = tryParse(raw.slice(from, to + 1))
-    if (isObject(data) && data.format === KIT_FORMAT) return data
+    if (isObject(data) && data.format === format) return data
     if (from === first && to === last && data !== NOTHING) other = data
     return NOTHING
   }
@@ -109,7 +109,7 @@ function parseBlock(raw) {
   }
   if (last > first) {
     const data = tryParse(raw.slice(first, last + 1))
-    if (isObject(data) && data.format === KIT_FORMAT) return data
+    if (isObject(data) && data.format === format) return data
     if (data !== NOTHING && other === NOTHING) other = data
   }
   if (other === NOTHING) fail('errKitNotJson')

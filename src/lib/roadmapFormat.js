@@ -1,0 +1,111 @@
+import { parseBlock, MAX_KIT_CHARS } from './kitFormat'
+import { partsOf } from './kitShape'
+
+// Roadmaps (Step 9, 17 Dec 2026): a project's big features in build order,
+// each with its small builds. They live in the same table as kits, told
+// apart by their format, and never show among the kits.
+// Ticks: "f<key>" for a feature, the build's own key for a build.
+// Notes: one per feature, under the feature's key.
+
+export const ROADMAP_FORMAT = 'tally-roadmap'
+export const ROADMAP_FORMAT_VERSION = 1
+
+class RoadmapProblem extends Error {
+  constructor(error, vars) { super(error); this.error = error; this.vars = vars }
+}
+const fail = (error, vars) => { throw new RoadmapProblem(error, vars) }
+const text = (v) => (typeof v === 'string' ? v.trim() : '')
+const short = (v) => (typeof v === 'number' && Number.isFinite(v) ? String(v) : text(v))
+const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v)
+const KEY = /^[A-Za-z0-9][A-Za-z0-9._-]{0,10}$/ // 11 at most, so a feature's tick key (f + key) fits in 12
+const isKey = (key) => KEY.test(key) && !(key in Object.prototype)
+const TITLE_MAX = 200
+const cut = (s, n) => Array.from(s).slice(0, n).join('')
+
+export const isRoadmap = (row) => row?.content?.format === ROADMAP_FORMAT
+export const featureTick = (key) => 'f' + key
+
+// Does this text look like a roadmap rather than a kit? Only a quick look,
+// to send it to the right reader.
+export function looksLikeRoadmap(raw) {
+  return typeof raw === 'string' && /"format"\s*:\s*"tally-roadmap"/.test(raw.replace(/[\u201C\u201D\u201E]/g, '"'))
+}
+
+export function readRoadmap(raw) {
+  try {
+    if (typeof raw !== 'string' || raw.trim() === '') fail('errKitEmpty')
+    if (raw.length > MAX_KIT_CHARS) fail('errKitTooBig')
+    const data = parseBlock(raw, ROADMAP_FORMAT)
+    if (!isObject(data) || data.format !== ROADMAP_FORMAT) fail('errRoadmapNot')
+    if (Number(data.format_version) > ROADMAP_FORMAT_VERSION) fail('errKitNewer')
+    const rm = { format: ROADMAP_FORMAT, format_version: ROADMAP_FORMAT_VERSION }
+    rm.id = short(data.id).toLowerCase()
+    rm.title = cut(text(data.title), TITLE_MAX)
+    const written = typeof data.version === 'number' ? (raw.match(/"version"\s*:\s*(\d[\d.]*)/) || [])[1] : null
+    rm.version = (written || short(data.version)).replace(/^v\s*(?=\d)/i, '')
+    rm.language = (short(data.language) || 'en').toLowerCase()
+    if (!rm.id || rm.id.length > 80) fail('errRoadHead', { field: 'id' })
+    if (!rm.title) fail('errRoadHead', { field: 'title' })
+    if (!rm.version || rm.version.length > 20) fail('errRoadHead', { field: 'version' })
+    if (!/^[a-z]{2}$/.test(rm.language)) fail('errRoadHead', { field: 'language' })
+    for (const field of ['source', 'origin', 'goal']) if (text(data[field])) rm[field] = cut(text(data[field]), 1000)
+    if (!Array.isArray(data.features) || data.features.length === 0) fail('errRoadmapNoFeatures')
+    const keys = new Set()
+    const useKey = (k) => {
+      if (!isKey(k)) fail('errKitKey', { key: k.slice(0, 30) })
+      if (keys.has(k)) fail('errKitDupKey', { key: k })
+      keys.add(k)
+    }
+    rm.features = data.features.map((f, i) => {
+      if (!isObject(f)) fail('errRoadmapFeature', { n: i + 1 })
+      const feature = { key: short(f.key) || String(i + 1), title: cut(text(f.title), TITLE_MAX) }
+      useKey(feature.key)
+      if (!feature.title) fail('errRoadmapFeature', { n: i + 1 })
+      if (text(f.why)) feature.why = cut(text(f.why), 500)
+      if (f.only_if) feature.only_if = text(f.only_if) || 'wanted'
+      feature.builds = (Array.isArray(f.builds) ? f.builds : []).map((b, j) => {
+        if (!isObject(b)) fail('errRoadmapBuild', { n: i + 1, m: j + 1 })
+        const build = { key: short(b.key) || (j < 26 ? feature.key + String.fromCharCode(97 + j) : feature.key + '.' + (j + 1)), title: cut(text(b.title), TITLE_MAX) }
+        useKey(build.key)
+        if (!build.title) fail('errRoadmapBuild', { n: i + 1, m: j + 1 })
+        if (b.only_if) build.only_if = text(b.only_if) || 'wanted'
+        return build
+      })
+      return feature
+    })
+    // A feature is ticked as f + its key, so no build may use that key.
+    for (const f of rm.features) if (keys.has(featureTick(f.key))) fail('errKitDupKey', { key: featureTick(f.key) })
+    const p = roadmapProgress({ content: rm, ticks: [] })
+    return { ok: true, kit: rm, facts: { features: p.features, builds: p.builds } }
+  } catch (e) {
+    if (e instanceof RoadmapProblem) return { ok: false, error: e.error, vars: e.vars }
+    return { ok: false, error: 'errRoadmapNot' }
+  }
+}
+
+export function rowFromRoadmap(rm) {
+  return { title: rm.title, kit_version: rm.version, source: rm.source || null, language: rm.language, group_name: null, content: rm }
+}
+
+// Progress, worked out from the roadmap and its ticks. "Only if" features
+// and builds can be ticked but do not count. A feature counts as done when
+// it is ticked; its builds give the finer count.
+export function roadmapProgress(row) {
+  const ticked = new Set(row.ticks || [])
+  let features = 0, featuresDone = 0, builds = 0, buildsDone = 0, current = 0, n = 0
+  for (const f of partsOf(row.content?.features)) {
+    if (f.only_if) continue
+    n += 1
+    features += 1
+    const fDone = ticked.has(featureTick(f.key))
+    if (fDone) featuresDone += 1
+    else if (current === 0) current = n
+    for (const b of partsOf(f.builds)) {
+      if (b.only_if) continue
+      builds += 1
+      if (ticked.has(b.key)) buildsDone += 1
+    }
+  }
+  const share = builds > 0 ? buildsDone / builds : (features > 0 ? featuresDone / features : 0)
+  return { features, featuresDone, builds, buildsDone, current, share, finished: features > 0 && featuresDone === features }
+}

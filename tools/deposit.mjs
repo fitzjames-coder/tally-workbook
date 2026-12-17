@@ -12,7 +12,7 @@
 //   a JSON file holding that row as {"id","kit_version","source","content"},
 //   read first with
 //   select id, kit_version, source, content from workbook_kits
-//   where owner_id = '<owner>' and lower(content->>'id') = '<kit code>';
+//   where owner_id = '<owner>' and lower(content->>'id') = '<kit code>' and content->>'format' is distinct from 'tally-roadmap';
 //
 // Prints one SQL statement. It only ever adds a kit or moves an existing kit
 // to a newer version. It never deletes, and never touches ticks or notes.
@@ -57,7 +57,7 @@ returning id, title, kit_version;`
     : 'null'
   const sql = `insert into workbook_kits (owner_id, title, kit_version, source, language, group_name, content)
 select ${lit(OWNER)}::uuid, ${lit(row.title)}, ${lit(row.kit_version)}, ${opt(row.source)}, ${lit(row.language)}, ${group}, ${lit(JSON.stringify(row.content))}::jsonb
-where not exists (select 1 from workbook_kits where owner_id = ${lit(OWNER)}::uuid and lower(content->>'id') = ${lit(kit.id)})
+where not exists (select 1 from workbook_kits where owner_id = ${lit(OWNER)}::uuid and lower(content->>'id') = ${lit(kit.id)} and content->>'format' is distinct from 'tally-roadmap')
 returning id, title, kit_version;`
   return { ok: true, kind: 'insert', facts: r.facts, sql }
 }

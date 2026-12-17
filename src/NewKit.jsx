@@ -7,6 +7,7 @@ import { sameGroupAs } from './lib/kits'
 import { compareVersions, updateKit as mergeVersion } from './lib/kitUpdate'
 import { BOT_SOURCE, DRIFT, HEADS_UP, LANGS, LEVELS, PROMPT_MARK, formatPrompt } from './lib/aiPrompt'
 import { askBot } from './lib/bot'
+import { isRoadmap, looksLikeRoadmap, readRoadmap, rowFromRoadmap } from './lib/roadmapFormat'
 import { copyText } from './lib/copy'
 import LangStrip from './components/LangStrip'
 import { IconBack, IconBot, IconCopy, IconFile, IconImport, IconPaste } from './components/Icons'
@@ -25,7 +26,7 @@ function rowIdFor(kitId) {
 
 const LANG_LABEL = { en: 'langEn', de: 'langDe' }
 
-export default function NewKit({ onBack, onAbout, onDone }) {
+export default function NewKit({ roadmap = false, onBack, onAbout, onDone }) {
   const { t } = useLang()
   const { kits, state, saved, busyId, notice, addKit, addProgress, updateKit, clearNotice } = useKits()
   const [typing, setTyping] = useState(false) // the box for pasting by hand is open
@@ -36,6 +37,7 @@ export default function NewKit({ onBack, onAbout, onDone }) {
   const [botBusy, setBotBusy] = useState(false)  // the bot is writing a kit
   const filePicker = useRef(null)
   const sent = useRef(null)     // the id of the row this screen last asked to add
+  const sentKind = useRef(null) // 'roadmap' when that row is a roadmap
   const updating = useRef(null) // { id, version }: the update this screen last asked for
   const carry = useRef(null)    // { id, progress }: a shared kit's ticks and notes, sent once the kit is in
   const alive = useRef(true)    // false once this screen has closed
@@ -57,7 +59,7 @@ export default function NewKit({ onBack, onAbout, onDone }) {
         // If that fails, the box stays, and Import tries again.
         carry.current = null
         addProgress(id, c.progress).then(ok => { if (ok) { if (alive.current) onDone() } else carry.current = c })
-      } else onDone()
+      } else { const kind = sentKind.current; sentKind.current = null; onDone(undefined, kind) }
     }
     // The same for an update: once the list holds the new version, it got there.
     const u = updating.current
@@ -71,7 +73,9 @@ export default function NewKit({ onBack, onAbout, onDone }) {
   // The kit names itself, so a newer version of a kit you already have
   // replaces it (4e), keeping your ticks and notes. The same version again,
   // or an older one, is turned down.
-  const twinOf = (kit) => kits.find(k => typeof k.content?.id === 'string' && k.content.id.toLowerCase() === kit.id)
+  // A roadmap and a kit are told apart by their format, so a kit and a
+  // roadmap may share an id without meeting.
+  const twinOf = (kit) => kits.find(k => typeof k.content?.id === 'string' && k.content.id.toLowerCase() === kit.id && isRoadmap(k) === (kit.format === 'tally-roadmap'))
 
   // byHand: the text came out of the clipboard, so when it cannot be read
   // it is put into the box, where it can be looked at and replaced.
@@ -83,14 +87,29 @@ export default function NewKit({ onBack, onAbout, onDone }) {
     return null
   }
 
-  function take(raw, byHand = false, from = 'import') {
+  function take(raw, byHand = false, from = 'import', notRoadmap = false) {
     setOrigin(from)
     // The format prompt itself, still on the clipboard: not the AI's answer.
     if (typeof raw === 'string' && raw.includes(PROMPT_MARK)) { setFound(null); setProblem({ error: 'errKitIsPrompt' }); return }
     clearNotice()
     sent.current = null // an earlier try no longer decides when this screen is done
+    sentKind.current = null
     updating.current = null
     carry.current = null
+    // A roadmap (Step 9) is read by its own reader and filed under Roadmap.
+    if (from === 'import' && !notRoadmap && looksLikeRoadmap(raw)) {
+      const r = readRoadmap(raw)
+      // Text that only quotes the roadmap format may still be a kit.
+      if (!r.ok && r.error === 'errRoadmapNot' && readKit(raw).ok) return take(raw, byHand, from, true)
+      if (!r.ok) { setFound(null); setProblem(r); if (byHand) { setTyped(raw.length > MAX_KIT_CHARS ? '' : raw); setTyping(true) }; return }
+      const twin = twinOf(r.kit)
+      const turnedDown = twin && versionProblem(r.kit, twin)
+      if (turnedDown) { setFound(null); setProblem(turnedDown); return }
+      setProblem(null)
+      setTyping(false)
+      setFound({ ...r, roadmap: true, rowId: rowIdFor('roadmap:' + r.kit.id), update: twin ? { twin, counts: null } : null })
+      return
+    }
     const result = readKit(raw)
     if (from === 'bot' && !result.ok) { setFound(null); setProblem({ error: 'botBadKit' }); return }
     if (result.ok && from === 'bot') {
@@ -142,6 +161,24 @@ export default function NewKit({ onBack, onAbout, onDone }) {
 
   async function onImport() {
     if (!found) return
+    if (found.roadmap) {
+      const twin = twinOf(found.kit)
+      const row = rowFromRoadmap(found.kit)
+      if (twin || found.update) {
+        if (!twin) { setFound(null); setProblem({ error: 'errKitGone' }); return }
+        const turnedDown = versionProblem(found.kit, twin)
+        if (turnedDown) { setFound(null); setProblem(turnedDown); return }
+        if (!row.source && twin.source) row.source = twin.source
+        updating.current = { id: twin.id, version: row.kit_version }
+        const ok = await updateKit(twin, row)
+        if (ok && updating.current?.id === twin.id) { updating.current = null; onDone(twin.id) }
+        return
+      }
+      sent.current = found.rowId
+      sentKind.current = 'roadmap'
+      addKit(row, found.rowId)
+      return
+    }
     const twin = twinOf(found.kit) // the list may have changed since the kit was read
     // This screen's own import got in, but the shared ticks and notes didn't:
     // tapping Import again sends just those.
@@ -172,7 +209,7 @@ export default function NewKit({ onBack, onAbout, onDone }) {
   }
 
   const facts = found && [
-    t('kitFacts', found.facts),
+    found.roadmap ? t('roadFacts', found.facts) : t('kitFacts', found.facts),
     found.kit.source ? t('fromSource', { source: found.kit.source }) : null,
     LANG_LABEL[found.kit.language] ? t(LANG_LABEL[found.kit.language]) : found.kit.language.toUpperCase(),
   ].filter(Boolean).join(' · ')
@@ -184,19 +221,19 @@ export default function NewKit({ onBack, onAbout, onDone }) {
 
           {found && (
             <div className="found" role="status">
-              <p className="found__label">{found.update ? t('kitNewer') : t('kitFound')}</p>
+              <p className="found__label">{found.roadmap ? (found.update ? t('roadNewer') : t('roadFound')) : found.update ? t('kitNewer') : t('kitFound')}</p>
               <p className="found__head">
                 <span className="kit__title">{found.kit.title}</span>
                 {found.update
                   ? <span className="pill pill--amber">{t('versionStep', { from: found.update.twin.kit_version, to: found.kit.version })}</span>
                   : <span className="pill pill--amber">v{found.kit.version}</span>}
               </p>
-              <p className="found__facts">{found.update ? t('updateCounts', found.update.counts) : facts}</p>
+              <p className="found__facts">{found.update && found.update.counts ? t('updateCounts', found.update.counts) : facts}</p>
               {found.update && <p className="found__facts">{t('updateKeeps')}</p>}
               {found.progress && <p className="found__facts">{found.update ? t('progressNotOnUpdate') : t('progressFacts', { ticks: found.progress.ticks.length, notes: Object.keys(found.progress.notes).length })}</p>}
               <div className="sheet__row">
                 <button type="button" className="btn btn--cream" onClick={() => setFound(null)}>{t('cancel')}</button>
-                <button type="button" className="btn btn--amber" disabled={locked || botBusy} onClick={onImport}>{found.update ? t('updateKitBtn') : t('importKit')}</button>
+                <button type="button" className="btn btn--amber" disabled={locked || botBusy} onClick={onImport}>{found.roadmap ? (found.update ? t('roadUpdateBtn') : t('roadImportBtn')) : found.update ? t('updateKitBtn') : t('importKit')}</button>
               </div>
             </div>
           )}
@@ -208,21 +245,21 @@ export default function NewKit({ onBack, onAbout, onDone }) {
       <LangStrip onAbout={onAbout} />
       <header className="bar">
         <button type="button" className="bar__icon bar__icon--lead" onClick={onBack} aria-label={t('back')}><IconBack size={22} /></button>
-        <h1 className="bar__title">{t('newKit')}</h1>
+        <h1 className="bar__title">{roadmap ? t('newRoadmap') : t('newKit')}</h1>
       </header>
       <main className="body">
         {saved && <p className="note" role="status">{t('importOffline')}</p>}
         {notice && <p className="note note--red" role="alert">{t(notice)}</p>}
 
-        <section className="card way way--import" aria-labelledby="import-title">
-          <h2 className="card__title" id="import-title"><IconImport size={18} /> {t('importTitle')}</h2>
-          <p className="card__meta">{t('importBody')}</p>
+        <section className={'card way ' + (roadmap ? 'way--roadimport' : 'way--import')} aria-labelledby="import-title">
+          <h2 className="card__title" id="import-title"><IconImport size={18} /> {roadmap ? t('roadImportTitle') : t('importTitle')}</h2>
+          <p className="card__meta">{roadmap ? t('roadImportBody') : t('importBody')}</p>
           <div className="way__row">
             <button type="button" className="btn btn--navy" disabled={locked || botBusy} onClick={onPaste}><IconPaste size={18} /> {t('paste')}</button>
             <button type="button" className="btn btn--line" disabled={locked || botBusy} onClick={() => filePicker.current?.click()}><IconFile size={18} /> {t('chooseFile')}</button>
           </div>
           {/* Opened by the button above; kept out of the way of keyboards and screen readers. */}
-          <input ref={filePicker} type="file" className="way__file" accept=".json,.txt,application/json,text/plain"
+          <input ref={filePicker} type="file" className="way__file" accept=".json,.txt,.md,application/json,text/plain,text/markdown"
             aria-hidden="true" tabIndex={-1} onChange={onFile} />
 
           {typing && (
@@ -238,6 +275,7 @@ export default function NewKit({ onBack, onAbout, onDone }) {
           {origin === 'import' && results}
         </section>
 
+        {!roadmap && <>
         <BotCard locked={locked} busy={botBusy} setBusy={setBotBusy} onKit={(text) => take(text, false, 'bot')}
           onStart={() => { setOrigin('bot'); setFound(null); setProblem(null) }} onError={(error) => { setOrigin('bot'); setFound(null); setProblem({ error }) }}>
           {origin === 'bot' && results}
@@ -250,6 +288,7 @@ export default function NewKit({ onBack, onAbout, onDone }) {
         <HeadsUp />
 
         <Drift />
+        </>}
 
       </main>
     </div>

@@ -134,7 +134,7 @@ const path = require('path');
 
   mode = 'savefail';
   await row('Bring the water').click(); await page.waitForSelector('.note--red');
-  say('J tick refused: notice, ticked, server', [await page.innerText('.note--red'), await row('Bring the water').locator('input').isChecked(), ticks.length]);
+  say('J tick refused by a 500: notice, still ticked and waiting (Step 8a), server', [await page.innerText('.note--red'), await row('Bring the water').locator('input').isChecked(), ticks.length]);
   await box(3).fill('Peeled under running water'); await page.waitForSelector('#phase-3 .notes__state button', { timeout: 5000 });
   say('K note refused', await state(3).innerText()); say('K text still in the box', await box(3).inputValue());
   mode = 'ok';
@@ -191,7 +191,8 @@ const path = require('path');
   mode = 'ok'; await page.evaluate(() => window.dispatchEvent(new Event('online'))); await page.waitForSelector('.note', { state: 'detached', timeout: 15000 });
 
   for (let left = await page.locator('.tick:not(:checked)').count(); left > 0; left--) await page.locator('.tick:not(:checked)').first().click();
-  await page.waitForTimeout(400);
+  // One sender sends them in turn (Step 8a), so give it a moment.
+  for (let i = 0; i < 100 && ticks.length < 10; i++) await page.waitForTimeout(100);
   say('P all ticked: counts, server rows', [await page.locator('.phase__count').allInnerTexts(), ticks.length]);
   await back(); say('P list card', (await page.innerText('.kit')).split('\n').filter(Boolean).slice(2, 4));
   await shot('k4-list-done');

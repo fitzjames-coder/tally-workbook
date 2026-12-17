@@ -39,9 +39,14 @@ export function KitsProvider({ children }) {
     try {
       const { kits: list, saved: fromDevice } = await loadKits()
       if (loadNo.current !== mine) return
-      if (offline.current && !fromDevice) setNotice(null) // back online: an old "not saved" no longer applies
       show(list)
-      setOffline(fromDevice)
+      // Back online with nothing waiting: the band goes. With something
+      // waiting it stays until the sender has got it all through, so a
+      // connection whose writes still fail doesn't flicker on and off.
+      if (fromDevice || waitingCount() === 0) {
+        if (offline.current && !fromDevice) setNotice(null) // an old "not saved" no longer applies
+        setOffline(fromDevice)
+      }
       setState('ready')
       // Back online: what was ticked and written without a connection goes now (P14).
       if (!fromDevice) sync()
@@ -57,7 +62,7 @@ export function KitsProvider({ children }) {
   async function sync() {
     const owner = storedUserId()
     let refused = false
-    const ok = await syncWaiting(owner, {
+    const result = await syncWaiting(owner, {
       note: (kitId, phaseKey, body) => {
         if (storedUserId() !== owner) return
         keep(latest.current.map(k => (k.id !== kitId ? k : { ...k, notes: { ...k.notes, [phaseKey]: body } })))
@@ -67,7 +72,10 @@ export function KitsProvider({ children }) {
     if (storedUserId() !== owner) return
     setWaiting(waitingCount())
     setSyncNo(n => n + 1)
-    if (!ok) setOffline(true)
+    if (result === 'ok' && offline.current) { setNotice(null); setOffline(false) }
+    if (result === 'offline') setOffline(true)
+    // The server answered but couldn't take it: it stays waiting and goes on the next try.
+    if (result === 'error') setNotice('errSaveLater')
     if (refused) { setNotice('errSave'); loadRef.current?.(true) } // show what the server really holds
   }
   const syncRef = useRef(sync)

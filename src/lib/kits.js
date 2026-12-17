@@ -410,7 +410,8 @@ export function waitingCount() {
 
 // A refusal that will never change (the kit is gone, or the database's lock
 // says no), as against a passing one (a busy server, an expired login).
-const refusedForGood = (err) => !isUnreachable(err) && (err?.status === 403 || err?.status === 409 || err?.code === '42501' || err?.code === '23503')
+// Any 4xx but a lapsed login, a timeout or "too many" will never pass.
+const refusedForGood = (err) => !isUnreachable(err) && ((err?.status >= 400 && err?.status < 500 && ![401, 408, 429].includes(err.status)) || err?.code === '42501' || err?.code === '23503')
 
 // The one sender for everything waiting on this phone (Step 8a). Only one
 // runs at a time; asking while it runs waits for it. Before each send it
@@ -419,27 +420,34 @@ const refusedForGood = (err) => !isUnreachable(err) && (err?.status === 403 || e
 // owner: the account it started for; it stops as soon as that changes.
 // on.note(kitId, phaseKey, body): a note reached the server.
 // on.refused(): something was refused for good and dropped.
-// Settles with true when everything went, false when the server couldn't
-// be reached or answered with a passing error (the rest stays). Never rejects.
+// Settles with 'ok' when everything went, 'offline' when the server couldn't
+// be reached, or 'error' when it answered with a passing error (a busy
+// server, a lapsed login): what is left stays waiting. Never rejects.
 let sending = null
 const notesInFlight = new Map() // "kitId|phaseKey" -> the send of that note now running
 export function syncWaiting(owner, on = {}) {
   if (sending) return sending
   sending = (async () => {
+    // Waits a moment first: with nothing to send, the run would otherwise
+    // end before `sending` is set, and stay marked as running for good.
+    await null
     const done = new Set() // notes this round has tried and must not try again
+    let last = null, again = 0 // the same tick over and over means the phone can't store its removal
     try {
       for (;;) {
-        if (!owner || storedUserId() !== owner) return false
+        if (!owner || storedUserId() !== owner) return 'error'
         const ops = readTicks()
         const tick = Object.keys(ops)[0]
         if (tick !== undefined) {
+          if (tick === last && ops[tick] === again.want && ++again.n > 3) return 'error'
+          if (tick !== last || ops[tick] !== again.want) { last = tick; again = { want: ops[tick], n: 1 } }
           const cut = tick.indexOf('|')
           const kitId = tick.slice(0, cut), stepKey = tick.slice(cut + 1), want = ops[tick]
           try {
             await setTick(kitId, stepKey, want)
             dropTick(kitId, stepKey, want) // only if the wish is still the same
           } catch (err) {
-            if (!refusedForGood(err)) return false
+            if (!refusedForGood(err)) return isUnreachable(err) ? 'offline' : 'error'
             dropTick(kitId, stepKey, want)
             on.refused?.()
           }
@@ -447,7 +455,7 @@ export function syncWaiting(owner, on = {}) {
         }
         const texts = readDrafts()
         const key = Object.keys(texts).find(k => !done.has(k) && !isOpenBox(k.slice(0, k.indexOf('|')), k.slice(k.indexOf('|') + 1)))
-        if (key === undefined) return true
+        if (key === undefined) return 'ok'
         done.add(key)
         const cut = key.indexOf('|')
         const kitId = key.slice(0, cut), phaseKey = key.slice(cut + 1), body = texts[key]
@@ -458,7 +466,7 @@ export function syncWaiting(owner, on = {}) {
           await send
           if (noteDraft(kitId, phaseKey) === body) { dropNoteDraft(kitId, phaseKey, body); on.note?.(kitId, phaseKey, body) }
         } catch (err) {
-          if (!refusedForGood(err)) return false
+          if (!refusedForGood(err)) return isUnreachable(err) ? 'offline' : 'error'
           dropNoteDraft(kitId, phaseKey, body)
           on.refused?.()
         } finally {

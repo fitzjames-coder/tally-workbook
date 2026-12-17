@@ -4,7 +4,7 @@ import { useKits } from './KitsContext'
 import { GROUP_MAX } from './lib/kitShape'
 import { LISTS, groupName, progressOf, sameGroupAs } from './lib/kits'
 import { SAMPLE_SOURCE } from './lib/sampleKit'
-import { IconArchive, IconEdit, IconFolder, IconPin, IconPlus, IconRestore, IconSort, IconTrash } from './components/Icons'
+import { IconArchive, IconCopy, IconEdit, IconFolder, IconPin, IconPlus, IconRestore, IconSort, IconTrash } from './components/Icons'
 import { rememberedGroups } from './lib/groupMemory'
 import { isRoadmap, roadmapProgress } from './lib/roadmapFormat'
 
@@ -36,7 +36,7 @@ function sameDay(a, b) {
   return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate()
 }
 
-function RoadmapCard({ kit, busy, onOpen, onMove, onAskDelete }) {
+function RoadmapCard({ kit, busy, onOpen, onUpdate, onMove, onAskDelete }) {
   const { t } = useLang()
   const p = roadmapProgress(kit)
   const meta = [t('roadWord'), 'v' + kit.kit_version, p.finished ? t('roadComplete') : kit.source ? t('fromSource', { source: kit.source }) : null].filter(Boolean).join(' · ')
@@ -49,6 +49,7 @@ function RoadmapCard({ kit, busy, onOpen, onMove, onAskDelete }) {
         <span className="road__count">{p.finished ? t('roadAllDone', { b: p.features }) : t('roadFeatureOf', { n: p.current || p.features, m: p.features })} · {t('roadBuildsDone', { n: p.buildsDone, m: p.builds })}</span>
       </button>
       <div className="road__acts">
+        <button type="button" className="ract" onClick={() => onUpdate(kit)}><IconCopy size={16} /> {t('roadUpdate')}</button>
         {kit.list !== 'archived'
           ? <button type="button" className="ract" disabled={busy} onClick={() => onMove(kit, 'archived')}><IconArchive size={16} /> {t('archive')}</button>
           : <button type="button" className="ract" disabled={busy} onClick={() => onMove(kit, 'active')}><IconRestore size={16} /> {t('restore')}</button>}
@@ -265,7 +266,7 @@ function GroupSheet({ kit, names, counts, locked, notice, onSave, onRename, onDe
 }
 const NEW = '\u0000new' // cannot be a group name: names are cleaned text
 
-export default function KitList({ tab, onTab, onOpen }) {
+export default function KitList({ tab, onTab, onOpen, onUpdate }) {
   const { t } = useLang()
   const { kits: everything, state, saved, busyId, notice, waiting, groupsNo, load, move, regroup, renameGroup, remove } = useKits()
   // Kits and roadmaps share one table; each list shows only its own kind.
@@ -369,7 +370,7 @@ export default function KitList({ tab, onTab, onOpen }) {
           : roadmaps.map((k, i) => (
             <div key={k.id}>
               {k.list === 'archived' && (i === 0 || roadmaps[i - 1].list !== 'archived') && <h2 className="ghead"><span>{t('roadArchived')}</span><i aria-hidden="true" /></h2>}
-              <RoadmapCard kit={k} busy={locked} onOpen={onOpen} onMove={move} onAskDelete={setAskDelete} />
+              <RoadmapCard kit={k} busy={locked} onOpen={onOpen} onUpdate={onUpdate} onMove={move} onAskDelete={setAskDelete} />
             </div>
           ))
       )}

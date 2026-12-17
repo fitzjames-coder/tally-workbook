@@ -27,7 +27,7 @@ function noteGetter(kit) {
 
 // hold: the sheet is waiting for an answer, so Escape and a tap beside it
 // don't close it and throw the answer away (Close still does).
-function Sheet({ id, title, body, onClose, hold = false, children }) {
+export function Sheet({ id, title, body, onClose, hold = false, children }) {
   useEffect(() => {
     const onKey = (e) => { if (e.key === 'Escape' && !hold) onClose() }
     window.addEventListener('keydown', onKey)
@@ -44,7 +44,7 @@ function Sheet({ id, title, body, onClose, hold = false, children }) {
   )
 }
 
-function CopyRow({ getText, onClose, focusCancel }) {
+export function CopyRow({ getText, onClose, focusCancel }) {
   const { t } = useLang()
   const [state, setState] = useState('idle') // idle | done | failed
   async function onCopy() {

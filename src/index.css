@@ -629,3 +629,10 @@ a { color: var(--deep); }
 .rbuild--opt .rbuild__key { color: var(--peri); }
 .rnotes { padding: 6px 14px 12px 18px; }
 .way--roadimport { background: #E8EBF2; border-color: var(--dark); border-left: 7px solid var(--dark); }
+.rupdate { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 46px; margin: 4px 0 8px; border-radius: 10px; border: 1px solid var(--amber); background: var(--dark); color: var(--amber); font: inherit; font-weight: 500; cursor: pointer; }
+.rchange { background: var(--dark); color: var(--cream); border-left: 4px solid var(--amber); border-radius: 8px; padding: 10px 12px; margin: 0 0 12px; font-size: 0.86rem; }
+.rchange p { margin: 2px 0; }
+.rchange b { color: var(--amber); font-weight: 500; }
+.rchange__head { font-family: ui-monospace, 'SF Mono', Menlo, monospace; text-transform: uppercase; font-size: 0.74rem; color: var(--amber); letter-spacing: 0.06em; }
+.rsheet__step { margin: 12px 0 6px; font-weight: 500; font-size: 0.9rem; }
+.copybox--short { max-height: 160px; overflow: auto; }

@@ -184,3 +184,40 @@ export const DRIFT = [
   'Anything I must do, test or choose comes as the same card as earlier in this chat: steps with a "What you see" line, Pass when / Fail if / By design bands, tap buttons. Decisions as cards too. Briefings short, result first.',
   'Reply in one line, then resend your last reply in the right format if it drifted.',
 ].join('\n')
+
+// The roadmap prompt (Step 9c): for any AI. Talk the project through first;
+// only on "make the roadmap" does it write the roadmap file.
+export const ROADMAP_MARK = 'TALLY WORKBOOK ROADMAP PROMPT'
+export function roadmapPrompt(lang) {
+  const code = lang === 'de' ? 'de' : 'en'
+  const language = code === 'de' ? 'German (Deutsch), language "de"' : 'English, language "en"'
+  return [
+    ROADMAP_MARK,
+    '',
+    'I keep build roadmaps in my TALLY Workbook app. A roadmap lists a project\'s big features in the order they get built, and each feature\'s small builds. I tick them off by hand.',
+    '',
+    'HOW WE WORK',
+    '1. First talk the project through with me: ask what it is, what I already have, and what matters most. One question at a time, short.',
+    '2. Write nothing in the format below until I say "make the roadmap" (or the same in my language).',
+    `3. Then reply with the roadmap as plain JSON text in one code block, or as a downloadable file named <id>.roadmap.json. Write all the roadmap text (title, goal, every why and every title) in ${language}.`,
+    '',
+    'THE FORMAT',
+    `{"format":"tally-roadmap","format_version":1,"id":"short-id","title":"Project name","version":"1.0","language":"${code}","source":"<your name, for example ChatGPT or Claude>","goal":"One line: what the finished project does","features":[{"key":"1","title":"Feature title","why":"One line: why it comes at this point","builds":[{"key":"1a","title":"Small build"},{"key":"1b","title":"Small build","only_if":"wanted"}]}]}`,
+    '',
+    'RULES',
+    '- id: lower case letters, digits and dashes, up to 80 characters. It never changes.',
+    '- version: "1.0" for a new roadmap.',
+    '- features: in build order. Every feature has a title and its builds; "why" is optional.',
+    '- key: up to 11 letters, digits, dots or dashes, unique in the whole roadmap. Features 1, 2, 3; their builds 1a, 1b, 2a. No key may be "f" followed by a feature\'s key (no "f1" when feature "1" exists).',
+    `- language: two lower-case letters, "${code}". Never "de-DE" or "en-US".`,
+    '- Titles: short, plain words, at most 200 characters.',
+    '- "only_if": "wanted" marks a feature or build that is optional.',
+    '- No other fields, no comments in the JSON.',
+    '',
+    'UPDATES',
+    'Later I may paste a TALLY WORKBOOK ROADMAP UPDATE with my ticks and notes. Then answer "No change", or give the whole updated roadmap the same way: same id, version raised by 0.1, every key I already have kept, new features or builds given new keys, removed ones left out. Then say in one line what changed.',
+    '',
+    'Reply now in one short line that you understand, then ask your first question.',
+    '',
+  ].join('\n')
+}

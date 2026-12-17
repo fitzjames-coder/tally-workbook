@@ -636,3 +636,4 @@ a { color: var(--deep); }
 .rchange__head { font-family: ui-monospace, 'SF Mono', Menlo, monospace; text-transform: uppercase; font-size: 0.74rem; color: var(--amber); letter-spacing: 0.06em; }
 .rsheet__step { margin: 12px 0 6px; font-weight: 500; font-size: 0.9rem; }
 .copybox--short { max-height: 160px; overflow: auto; }
+.way--roadprompt { background: #ECEEF3; border-color: #1B3470; border-left: 7px solid #E8A33D; }

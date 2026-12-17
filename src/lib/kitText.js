@@ -90,6 +90,24 @@ export function exportText(kit, numbers, count, t, noteOf) {
   return out.join('\n') + '\n'
 }
 
+// What the bot is given with a question about one big step (Step 7, P17
+// Alpha): the kit's name and purpose, then that big step in full with your
+// ticks and notes. The question itself is sent apart from it.
+export function botContext(kit, slot, numbers, count, t, noteOf) {
+  const c = kit.content || {}
+  const ticked = new Set(kit.ticks || [])
+  const phase = partsOf(c.phases)[slot]
+  const out = [t('txtKit') + ': ' + kit.title + ' (v' + kit.kit_version + ')']
+  if (c.summary) out.push(c.summary)
+  const needs = listOf(c.needs)
+  if (needs.length) out.push(t('youNeed') + ': ' + needs.join(', '))
+  if (phase) {
+    out.push('', phaseHead(phase, numbers[slot], count, t, ticked))
+    out.push(...phaseBody(phase, numbers[slot], t, ticked, noteOf(phase), true))
+  }
+  return out.join('\n')
+}
+
 // Ends with the "My question:" line; the question itself is added after it.
 export function askText(kit, slot, numbers, count, t, noteOf) {
   const ticked = new Set(kit.ticks || [])

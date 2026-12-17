@@ -5,6 +5,12 @@
 // asks for the kit in the language of your question.
 
 export const LEVELS = ['simple', 'concise', 'detailed']
+// The languages a kit can be asked for (Step 7, ruling Alpha: a kit is
+// written in the language you pick, so it never needs translating).
+export const LANGS = ['en', 'de']
+const LANG_NAME = { en: 'English', de: 'German (as written in Germany)' }
+// The name the built-in bot signs its kits with.
+export const BOT_SOURCE = 'Workbook bot'
 // The first line of the prompt. A paste that holds it is the prompt itself,
 // not the AI's answer (its example would otherwise import as a kit).
 export const PROMPT_MARK = 'TALLY WORKBOOK KIT REQUEST'
@@ -49,8 +55,35 @@ const EXAMPLE = {
   ],
 }
 
-export function formatPrompt(level) {
+// lang: 'en' or 'de' writes the kit in that language whatever the question
+// is in; anything else, the language of the question. forBot: the version
+// the built-in bot is given (Step 7): it answers with the JSON alone and
+// draws its pictures, because it can't look at the web.
+export function formatPrompt(level, lang = null, forBot = false) {
   const lv = LEVELS.includes(level) ? level : 'concise'
+  const ln = LANGS.includes(lang) ? lang : null
+  const language = ln
+    ? `"language": "${ln}". Write all the kit text in ${LANG_NAME[ln]}, whatever language my question is in.`
+    : '"language": two letters for the language of my question, for example "en" or "de"; write all the kit text in that language.'
+  const deliver = forBot
+    ? ['- Answer with the kit\'s JSON object and nothing else: no code block, no words before or after it.', '- Plain JSON only: double quotes, no comments, no trailing commas.']
+    : [
+        '- If the kit has drawings or embedded images, give it as a downloadable file named <id>.kit.json (use your file or code tool if you have one).',
+        '- Otherwise, or if you can\'t make files, put the whole kit in ONE code block. Nothing else inside the block.',
+        '- Plain JSON only: double quotes, no comments, no trailing commas.',
+        '- Outside the file or block, at most one short sentence. Don\'t repeat the steps in your answer.',
+      ]
+  const pictures = forBot
+    ? [
+        '- "pictures" maps a short name, such as "p1", "p2" (at most 12 characters, same rule as keys), to {"alt", "svg"}: a drawing. "alt" is the caption shown under it. You can\'t look at the web, so never give a photo address.',
+        '- A drawing is SVG text starting with <svg, with a viewBox, written on ONE line, with single quotes inside it so the JSON stays valid. Simple shapes and labels only: no scripts, no links, no external images or fonts. Keep each drawing small.',
+      ]
+    : [
+        '- "pictures" maps a short name, such as "p1", "p2" (at most 12 characters, same rule as keys), to {"alt", "svg"} for a drawing, {"alt", "url", "page"} for a real photo from the web, or {"alt", "data"} for an embedded image. "alt" is the caption shown under it.',
+        '- A real photo is often better than a drawing: for a product, a part, a tool or what something should look like. "url" is the https address of the image file itself, "page" the https address of the web page it is on. Use only photos you actually found on that page; never make an address up. If you can\'t browse the web, use a drawing instead.',
+        '- A drawing is SVG text starting with <svg, with a viewBox, written on ONE line, with single quotes inside it so the JSON stays valid. Simple shapes and labels only: no scripts, no links, no external images or fonts.',
+        '- An image is a "data:image/png;base64,..." or jpeg address, shrunk first. The whole kit must stay under 1 MB.',
+      ]
   return [
     PROMPT_MARK,
     '',
@@ -60,16 +93,13 @@ export function formatPrompt(level) {
     LEVEL_RULES[lv],
     '',
     'HOW TO DELIVER IT',
-    '- If the kit has drawings or embedded images, give it as a downloadable file named <id>.kit.json (use your file or code tool if you have one).',
-    '- Otherwise, or if you can\'t make files, put the whole kit in ONE code block. Nothing else inside the block.',
-    '- Plain JSON only: double quotes, no comments, no trailing commas.',
-    '- Outside the file or block, at most one short sentence. Don\'t repeat the steps in your answer.',
+    ...deliver,
     '',
     'THE KIT (one JSON object)',
     '- "format": "tally-kit" and "format_version": 1. Always.',
     '- "id": a short lower-case name made of words and dashes, for example "boil-eggs". If you send a newer version of the same kit later, keep the same id.',
-    '- "title": shown on the card. "version": "1.0" for a new kit. "language": two letters for the language of my question, for example "en" or "de"; write all the kit text in that language.',
-    `- "source": "ChatGPT" (or your own name). "level": "${lv}".`,
+    '- "title": shown on the card. "version": "1.0" for a new kit. ' + language,
+    forBot ? `- "source": "${BOT_SOURCE}". "level": "${lv}".` : `- "source": "ChatGPT" (or your own name). "level": "${lv}".`,
     '- Optional: "summary" (one or two sentences), "needs" (list of things to have ready), "notes" (list of assumptions), "watch" and "stop" (one warning each for the whole kit), "group" (a short name to file the kit under), "links" (list of {"label", "url"}, web addresses only).',
     '- "phases": the big steps, in order, at least one.',
     '- Every field is one text unless it says list. "needs", "notes", "links", "steps", "boxes" and "items" are lists.',
@@ -90,10 +120,7 @@ export function formatPrompt(level) {
     'Plain text only, never HTML. Three marks work: `exact name` for anything typed as written, **strong**, and [label](https://address) for a link.',
     '',
     'PICTURES',
-    '- "pictures" maps a short name, such as "p1", "p2" (at most 12 characters, same rule as keys), to {"alt", "svg"} for a drawing, {"alt", "url", "page"} for a real photo from the web, or {"alt", "data"} for an embedded image. "alt" is the caption shown under it.',
-    '- A real photo is often better than a drawing: for a product, a part, a tool or what something should look like. "url" is the https address of the image file itself, "page" the https address of the web page it is on. Use only photos you actually found on that page; never make an address up. If you can\'t browse the web, use a drawing instead.',
-    '- A drawing is SVG text starting with <svg, with a viewBox, written on ONE line, with single quotes inside it so the JSON stays valid. Simple shapes and labels only: no scripts, no links, no external images or fonts.',
-    '- An image is a "data:image/png;base64,..." or jpeg address, shrunk first. The whole kit must stay under 1 MB.',
+    ...pictures,
     '',
     'RULES',
     '- How many checkpoints, warnings and pictures to use follows the detail level above.',
@@ -102,7 +129,7 @@ export function formatPrompt(level) {
     '- If my question below is missing, reply only: Ready.',
     '',
     'A SHORT EXAMPLE (no pictures)',
-    JSON.stringify({ ...EXAMPLE, level: lv }),
+    JSON.stringify({ ...EXAMPLE, level: lv, ...(ln ? { language: ln } : {}), ...(forBot ? { source: BOT_SOURCE } : {}) }),
     '',
     'MY QUESTION:',
     '',

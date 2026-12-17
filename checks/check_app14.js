@@ -114,7 +114,7 @@ const path = require('path');
   await newKit();
   const aiCard = page.locator('section.way', { has: page.locator('#ai-title') });
   say('1 card', await aiCard.innerText());
-  say('1 levels checked', await aiCard.locator('[role=radio]').evaluateAll(els => els.map(e => e.textContent + ':' + e.getAttribute('aria-checked'))));
+  say('1 levels checked', await aiCard.locator('[role=radiogroup]').first().locator('[role=radio]').evaluateAll(els => els.map(e => e.textContent + ':' + e.getAttribute('aria-checked'))));
   await overflow('new kit 390'); await shot('a1-card', true);
   await page.setViewportSize({ width: 320, height: 640 }); await overflow('new kit 320'); await shot('a1-card-320', true); await page.setViewportSize({ width: 390, height: 844 });
 
@@ -128,9 +128,9 @@ const path = require('path');
   // 3 the level is kept
   await aiCard.getByRole('radio', { name: 'Detailed' }).click();
   await page.getByRole('button', { name: 'Back' }).click(); await page.reload({ waitUntil: 'networkidle' }); await page.waitForSelector('.tabs'); await newKit();
-  say('3 kept level', await page.locator('[role=radio][aria-checked=true]').innerText());
-  await page.locator('[role=radio][aria-checked=true]').focus(); await page.keyboard.press('ArrowRight');
-  say('3 arrow key: checked, focused, tab stops', [await page.locator('[role=radio][aria-checked=true]').innerText(), await page.evaluate(() => document.activeElement?.textContent), await page.locator('[role=radio]').evaluateAll(els => els.map(e => e.tabIndex))]);
+  say('3 kept level', await aiCard.locator('[role=radiogroup]').first().locator('[role=radio][aria-checked=true]').innerText());
+  await aiCard.locator('[role=radiogroup]').first().locator('[role=radio][aria-checked=true]').focus(); await page.keyboard.press('ArrowRight');
+  say('3 arrow key: checked, focused, tab stops', [await aiCard.locator('[role=radiogroup]').first().locator('[role=radio][aria-checked=true]').innerText(), await page.evaluate(() => document.activeElement?.textContent), await aiCard.locator('[role=radiogroup]').first().locator('[role=radio]').evaluateAll(els => els.map(e => e.tabIndex))]);
   await page.keyboard.press('ArrowLeft');
 
   // 4 a ChatGPT-style answer with words around a code block imports

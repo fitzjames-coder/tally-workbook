@@ -71,6 +71,9 @@ export const IconCopy = (p) => (
 export const IconAsk = (p) => (
   <Svg {...p}><path d="M4 5h16v11H9l-5 4z" /><path d="M10 9a2 2 0 1 1 2.5 1.9c-.3.1-.5.4-.5.7v.4" /><line x1="12" y1="14" x2="12" y2="14.01" /></Svg>
 )
+export const IconBot = (p) => (
+  <Svg {...p}><rect x="4" y="8" width="16" height="11" rx="3" /><line x1="12" y1="4" x2="12" y2="8" /><circle cx="12" cy="3.5" r="0.5" /><line x1="9" y1="13" x2="9" y2="13.01" /><line x1="15" y1="13" x2="15" y2="13.01" /><path d="M9.5 16.2h5" /></Svg>
+)
 export const IconFolder = (p) => (
   <Svg {...p}><path d="M4 6a2 2 0 0 1 2-2h4l2 2h6a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z" /></Svg>
 )

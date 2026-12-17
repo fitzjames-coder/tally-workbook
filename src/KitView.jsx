@@ -5,8 +5,9 @@ import { countedKeys, dropNoteDraft, isUnreachable, keepNoteDraft, listOf, noteD
 import { SAMPLE_SOURCE } from './lib/sampleKit'
 import Rich from './lib/richText'
 import LangStrip from './components/LangStrip'
-import { IconAsk, IconBack, IconCopy, IconFolder, IconShare } from './components/Icons'
-import { AskSheet, ExportSheet, ShareSheet } from './CopySheets'
+import { IconAsk, IconBack, IconBot, IconCopy, IconFolder, IconShare } from './components/Icons'
+import { AskSheet, BotSheet, ExportSheet, ShareSheet } from './CopySheets'
+import { listenForAppend } from './lib/noteAppend'
 import Picture from './Picture'
 import Listen, { useStopOnLeave } from './Listen'
 import { headWords, phaseWords, plain as plainText } from './lib/speak'
@@ -107,6 +108,19 @@ function PhaseNotes({ kit, phase, slot, label, off }) {
     window.addEventListener('resize', fit)
     return () => window.removeEventListener('resize', fit)
   }, [text])
+
+  // A bot answer kept as a note (Step 7) is added at the end of the box and
+  // saved straight away, through the same path as typing.
+  useEffect(() => listenForAppend(kit.id, phase.key, (add) => {
+    const now = latest.current
+    const next = now.trim() ? now.replace(/\s+$/, '') + '\n\n' + add : add
+    setText(next)
+    latest.current = next
+    unsaved.current = true
+    keepNoteDraft(kit.id, phase.key, next)
+    setStatus('idle')
+    send()
+  }), [kit.id, phase.key, send])
 
   function onChange(e) {
     const next = e.target.value
@@ -235,7 +249,7 @@ function GonePhase({ kit, gone }) {
 // slot:   this big step's place on the screen, counted from 0
 // number: its place among the big steps that count, from 1; null for an
 //         "only if" big step, which can be ticked but counts nothing
-function Phase({ kit, phase, slot, number, count, off, onAsk }) {
+function Phase({ kit, phase, slot, number, count, off, onAsk, onBot }) {
   const { t } = useLang()
   const { toggleTick } = useKits()
   const ticked = new Set(kit.ticks)
@@ -264,6 +278,9 @@ function Phase({ kit, phase, slot, number, count, off, onAsk }) {
         <div className="phase__tools">
           <button type="button" className="ask" onClick={() => onAsk(slot)}>
             <IconAsk size={16} /> {optional ? t('askAboutOpt', { title: phase.title }) : t('askAbout', { n: number })}
+          </button>
+          <button type="button" className="ask" onClick={() => onBot(slot)}>
+            <IconBot size={16} /> {optional ? t('botAboutOpt', { title: phase.title }) : t('botAbout', { n: number })}
           </button>
           <Listen id={'phase-' + phase.key} lang={kit.language} label={t('listenTo', { what: label })} words={() => {
             // Read in the kit's own language, labels included.
@@ -369,7 +386,8 @@ export default function KitView({ kit, onBack, onAbout, fromUpdate = false }) {
   let counter = 0
   const numbers = phases.map(p => (p.only_if ? null : ++counter))
   const slotOf = new Map(phases.map((p, i) => [p.key, i]))
-  const [sheet, setSheet] = useState(null) // null | 'export' | the place of the big step asked about
+  const [sheet, setSheet] = useState(null) // null | 'export' | 'share' | the place of the big step asked about | { bot: that place }
+  const onBot = useCallback((slot) => setSheet({ bot: slot }), [])
   const closeSheet = useCallback(() => setSheet(null), [])
 
   // Opens at the big step you are on, not at the top every time. Straight
@@ -417,7 +435,7 @@ export default function KitView({ kit, onBack, onAbout, fromUpdate = false }) {
         {phasesInOrder(kit.content, phases).map(item => {
           if (item.gone) return <GonePhase key={'gone-' + item.gone.key} kit={kit} gone={item.gone} />
           const i = slotOf.get(item.live)
-          return i === undefined ? null : <Phase key={item.live} kit={kit} phase={phases[i]} slot={i} number={numbers[i]} count={count} off={saved} onAsk={setSheet} />
+          return i === undefined ? null : <Phase key={item.live} kit={kit} phase={phases[i]} slot={i} number={numbers[i]} count={count} off={saved} onAsk={setSheet} onBot={onBot} />
         })}
         {phases.length > 0 && (
           <>
@@ -435,6 +453,7 @@ export default function KitView({ kit, onBack, onAbout, fromUpdate = false }) {
       {sheet === 'export' && <ExportSheet kit={kit} numbers={numbers} count={count} onClose={closeSheet} />}
       {sheet === 'share' && <ShareSheet kit={kit} onClose={closeSheet} />}
       {typeof sheet === 'number' && phases[sheet] && <AskSheet kit={kit} slot={sheet} numbers={numbers} count={count} onClose={closeSheet} />}
+      {sheet?.bot !== undefined && phases[sheet.bot] && <BotSheet kit={kit} slot={sheet.bot} numbers={numbers} count={count} off={saved} onClose={closeSheet} />}
     </div>
   )
 }

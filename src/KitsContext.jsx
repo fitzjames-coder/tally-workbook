@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { forgetGroup, rememberGroups, renameRememberedGroup } from './lib/groupMemory'
-import { addProgress as sendProgress, deleteKit, insertKit, isUnreachable, loadKits, moveKit, rememberKits, renameGroupOnKits, replaceKit, setKitGroup, setTick } from './lib/kits'
+import { addProgress as sendProgress, deleteKit, dropTick, sendWaitingNotes, insertKit, isUnreachable, loadKits, moveKit, queueTick, rememberKits, renameGroupOnKits, replaceKit, sendWaitingTicks, setKitGroup, setTick, waitingCount } from './lib/kits'
 
 // The account's kits, held once for the whole app: the list shows them and
 // an open kit ticks and notes on the same copy, so both always agree.
@@ -13,7 +13,8 @@ export function useKits() {
 export function KitsProvider({ children }) {
   const [kits, setKits] = useState([])
   const [state, setState] = useState('loading') // loading | ready | error
-  const [saved, setSaved] = useState(false)     // true: no connection, showing this device's copy, read-only
+  const [saved, setSaved] = useState(false)     // true: no connection, showing this device's copy (ticks and notes wait on the phone)
+  const [waiting, setWaiting] = useState(() => waitingCount()) // ticks and notes on this phone not sent yet
   const [busyId, setBusyId] = useState(null)    // a list action is being saved
   const [notice, setNotice] = useState(null)    // a key of the strings table
   const latest = useRef([])        // the kits as they stand now, for work that finishes later
@@ -40,10 +41,20 @@ export function KitsProvider({ children }) {
       show(list)
       setOffline(fromDevice)
       setState('ready')
+      // Back online: ticks made without a connection go now (P14).
+      if (!fromDevice) {
+        await sendWaitingTicks()
+        const notes = await sendWaitingNotes()
+        if (notes.length) keep(latest.current.map(k => {
+          const mineNotes = notes.filter(n => n.kitId === k.id)
+          return mineNotes.length ? { ...k, notes: { ...k.notes, ...Object.fromEntries(mineNotes.map(n => [n.phaseKey, n.body])) } } : k
+        }))
+        setWaiting(waitingCount())
+      }
     } catch {
       if (loadNo.current === mine && !quiet) setState('error')
     }
-  }, [show, setOffline])
+  }, [show, setOffline, keep])
 
   useEffect(() => {
     load()
@@ -133,11 +144,12 @@ export function KitsProvider({ children }) {
       return mine ? [mine, ...next.filter(k => k.id !== kit.id)] : next
     }), [act])
 
-  // A tick shows at once and is sent behind it. If it does not arrive it is
-  // taken back and the screen says so.
+  // A tick shows at once and is sent behind it. Without a connection it is
+  // kept on the phone and sent once the connection is back (P14, Alpha).
+  // If the server refuses it, it is taken back and the screen says so.
   const toggleTick = useCallback(async (kitId, stepKey) => {
     const mark = kitId + '|' + stepKey
-    if (offline.current || ticking.current.has(mark)) return
+    if (ticking.current.has(mark)) return
     const kit = latest.current.find(k => k.id === kitId)
     if (!kit) return
     const on = !kit.ticks.includes(stepKey)
@@ -145,17 +157,21 @@ export function KitsProvider({ children }) {
       ...k,
       ticks: want ? [...k.ticks.filter(x => x !== stepKey), stepKey] : k.ticks.filter(x => x !== stepKey),
     })))
-    ticking.current.add(mark)
     setNotice(null)
     put(on)
+    queueTick(kitId, stepKey, on)
+    setWaiting(waitingCount())
+    if (offline.current) return
+    ticking.current.add(mark)
     try {
       await setTick(kitId, stepKey, on)
+      dropTick(kitId, stepKey, on)
     } catch (err) {
-      put(!on)
-      setNotice('errSave')
-      if (isUnreachable(err)) setOffline(true)
+      if (isUnreachable(err)) setOffline(true) // it stays waiting on the phone
+      else { dropTick(kitId, stepKey, on); put(!on); setNotice('errSave') }
     } finally {
       ticking.current.delete(mark)
+      setWaiting(waitingCount())
     }
   }, [keep, setOffline])
 
@@ -165,14 +181,15 @@ export function KitsProvider({ children }) {
   }, [keep])
 
   const lostConnection = useCallback(() => setOffline(true), [setOffline])
+  const recount = useCallback(() => setWaiting(waitingCount()), [])
   const clearNotice = useCallback(() => setNotice(null), [])
   const flag = useCallback((key) => setNotice(key), [])
   const hasKit = useCallback((id) => latest.current.some(k => k.id === id), [])
 
   const value = useMemo(() => ({
-    kits, state, saved, busyId, notice,
+    kits, state, saved, busyId, notice, waiting, recount,
     groupsNo, load, move, regroup, renameGroup, remove, addKit, addProgress, updateKit, toggleTick, noteSaved, lostConnection, clearNotice, flag, hasKit,
-  }), [kits, state, saved, busyId, notice, groupsNo, load, move, regroup, renameGroup, remove, addKit, addProgress, updateKit, toggleTick, noteSaved, lostConnection, clearNotice, flag, hasKit])
+  }), [kits, state, saved, busyId, notice, waiting, recount, groupsNo, load, move, regroup, renameGroup, remove, addKit, addProgress, updateKit, toggleTick, noteSaved, lostConnection, clearNotice, flag, hasKit])
 
   return <KitsContext.Provider value={value}>{children}</KitsContext.Provider>
 }

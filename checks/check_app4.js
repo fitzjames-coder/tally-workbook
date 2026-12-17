@@ -164,15 +164,15 @@ const path = require('path');
   // Typed, then the app is closed before it could be saved.
   mode = 'savefail'; await box(3).fill('Typed, then the app closed'); mode = 'ok';
   await page.reload({ waitUntil: 'networkidle' }); await open();
-  say('K5 after reopening the app: box', await box(3).inputValue()); await saved(3); say('K5 server', noteOnServer('3'));
+  say('K5 after reopening the app: box', await box(3).inputValue()); await page.waitForTimeout(1500); say('K5 server (sent by the app on opening, Step 8a)', noteOnServer('3'));
 
   mode = 'down';
   await row('Bring the water').click(); await page.waitForSelector('.note:not(.note--red)', { timeout: 15000 });
   say('L connection lost on tick: notes', await page.locator('.note').allInnerTexts());
-  say('L tick taken back, ticks off, notes read-only', [await row('Bring the water').locator('input').isChecked(), await row('Bring the water').locator('input').isDisabled(), await box(1).getAttribute('readonly') !== null]);
+  say('L tick kept and waiting (Step 8a), ticks on, notes writable', [await row('Bring the water').locator('input').isChecked(), await row('Bring the water').locator('input').isDisabled(), await box(1).getAttribute('readonly') !== null]);
   await shot('k2-offline');
   mode = 'ok'; await page.evaluate(() => window.dispatchEvent(new Event('online'))); await page.waitForSelector('.note:not(.note--red)', { state: 'detached', timeout: 15000 });
-  say('L back online: ticks on, red notice gone', [!(await row('Bring the water').locator('input').isDisabled()), await page.locator('.note--red').count() === 0]);
+  await page.waitForTimeout(1500); say('L back online: ticks on, red notice gone, waiting tick sent', [!(await row('Bring the water').locator('input').isDisabled()), await page.locator('.note--red').count() === 0, ticks.length]);
 
   await page.getByRole('button', { name: 'Deutsch' }).click();
   say('M German heads', await page.locator('.phase__label').allInnerTexts()); say('M German bands', await page.locator('.band b').allInnerTexts()); say('M German notes label', await page.locator('.notes__label').first().innerText());
@@ -185,7 +185,7 @@ const path = require('path');
 
   mode = 'down';
   await page.reload({ waitUntil: 'domcontentloaded' }); await page.waitForSelector('.kit', { timeout: 15000 }); await open();
-  say('O opened with no connection: note', await page.innerText('.note')); say('O ticks shown, switched off', [await page.locator('.tick:checked').count(), await page.locator('.tick').first().isDisabled()]);
+  say('O opened with no connection: note', await page.innerText('.note')); say('O ticks shown, still on (Step 8a)', [await page.locator('.tick:checked').count(), await page.locator('.tick').first().isDisabled()]);
   say('O notes shown', [await box(1).inputValue(), await box(2).inputValue(), await box(3).inputValue()]);
   say('O names read aloud', [await page.locator('#phase-2 .band--green').innerText(), await page.locator('#phase-2 .band--green').evaluate(el => el.textContent)]);
   mode = 'ok'; await page.evaluate(() => window.dispatchEvent(new Event('online'))); await page.waitForSelector('.note', { state: 'detached', timeout: 15000 });

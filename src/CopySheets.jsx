@@ -185,7 +185,7 @@ export function BotSheet({ kit, slot, numbers, count, off, onClose }) {
       {copy === 'failed' && <p className="band band--red copied" role="alert">{t('copyFailed')}</p>}
       <div className="sheet__row">
         <button type="button" className="btn btn--cream" onClick={onClose}>{t('close')}</button>
-        {answer && <button type="button" className="btn btn--navy" disabled={off || state === 'kept' || state === 'asking'} onClick={onKeep}>{t('botKeep')}</button>}
+        {answer && <button type="button" className="btn btn--navy" disabled={state === 'kept' || state === 'asking'} onClick={onKeep}>{t('botKeep')}</button>}
       </div>
       {answer && <button type="button" className="linkbtn sharecopy" onClick={onCopy}>{t('botCopy')}</button>}
     </Sheet>

@@ -25,14 +25,17 @@ const isWebLink = (url) => /^https?:\/\//i.test(url || '')
 // slot: this big step's place on the screen. label: what the box is called.
 function PhaseNotes({ kit, phase, slot, label, off }) {
   const { t } = useLang()
-  const { noteSaved, lostConnection, flag, hasKit } = useKits()
+  const { noteSaved, lostConnection, flag, hasKit, recount } = useKits()
   // Looked up as the kit's own entry only, whatever the big step is called.
   const kept = Object.prototype.hasOwnProperty.call(kit.notes || {}, phase.key) ? kit.notes[phase.key] : ''
   const onServer = typeof kept === 'string' ? kept : ''
   // Text typed earlier that never reached the server comes back first.
   const [unsent] = useState(() => noteDraft(kit.id, phase.key))
   const [text, setText] = useState(unsent ?? onServer)
-  const [status, setStatus] = useState(unsent === null ? 'idle' : 'error') // idle | saving | saved | error
+  // idle | saving | saved | error | waiting (no connection: kept on the phone, sent when back)
+  const [status, setStatus] = useState(unsent === null ? 'idle' : off ? 'waiting' : 'error')
+  const offNow = useRef(off)
+  offNow.current = off
   const latest = useRef(unsent ?? onServer) // what the box holds right now
   const unsaved = useRef(unsent !== null)   // the box holds text the server does not have yet
   const saving = useRef(false)              // one save at a time, and always of the newest text
@@ -44,6 +47,9 @@ function PhaseNotes({ kit, phase, slot, label, off }) {
     clearTimeout(timer.current)
     timer.current = null
     if (!unsaved.current || saving.current) return // a save that is running picks up newer text itself
+    // No connection: the text stays on the phone and goes once the
+    // connection is back (P14). Nothing is tried, so nothing fails.
+    if (offNow.current) { if (alive.current) setStatus('waiting'); return }
     saving.current = true
     let failed = false
     // Goes round again while there is newer text and the typing has stopped.
@@ -55,17 +61,18 @@ function PhaseNotes({ kit, phase, slot, label, off }) {
         await saveNote(kit.id, phase.key, body)
         dropNoteDraft(kit.id, phase.key, body)
         noteSaved(kit.id, phase.key, body)
+        recount()
       } catch (err) {
         unsaved.current = true // whatever the box holds by now still has to go
         failed = true
-        if (isUnreachable(err)) lostConnection()
+        if (isUnreachable(err)) { lostConnection(); offNow.current = true; if (alive.current) setStatus('waiting'); failed = false; break }
         // The kit is closed: say so on the list, unless the kit itself was deleted meanwhile.
         if (!alive.current && hasKit(kit.id)) flag('errNoteLater')
       }
     }
     saving.current = false
-    if (alive.current) setStatus(failed ? 'error' : unsaved.current ? 'idle' : 'saved')
-  }, [kit.id, phase.key, noteSaved, lostConnection, flag, hasKit])
+    if (alive.current) setStatus(failed ? 'error' : unsaved.current ? (offNow.current ? 'waiting' : 'idle') : 'saved')
+  }, [kit.id, phase.key, noteSaved, lostConnection, flag, hasKit, recount])
 
   // Leaving the kit or the app sends whatever is still waiting.
   useEffect(() => {
@@ -118,9 +125,10 @@ function PhaseNotes({ kit, phase, slot, label, off }) {
     latest.current = next
     unsaved.current = true
     keepNoteDraft(kit.id, phase.key, next)
+    recount()
     setStatus('idle')
     send()
-  }), [kit.id, phase.key, send])
+  }), [kit.id, phase.key, send, recount])
 
   function onChange(e) {
     const next = e.target.value
@@ -128,7 +136,8 @@ function PhaseNotes({ kit, phase, slot, label, off }) {
     latest.current = next
     unsaved.current = true
     keepNoteDraft(kit.id, phase.key, next)
-    setStatus('idle')
+    recount()
+    setStatus(offNow.current ? 'waiting' : 'idle')
     clearTimeout(timer.current)
     timer.current = setTimeout(send, NOTE_WAIT_MS)
   }
@@ -137,12 +146,13 @@ function PhaseNotes({ kit, phase, slot, label, off }) {
   return (
     <div className="notes">
       <label className="notes__label" htmlFor={id}>{label}</label>
-      <textarea id={id} ref={box} className="notes__box" rows={2} value={text} readOnly={off}
-        placeholder={off ? '' : t('notesPlaceholder')} onChange={onChange} onBlur={() => send()} />
+      <textarea id={id} ref={box} className="notes__box" rows={2} value={text}
+        placeholder={t('notesPlaceholder')} onChange={onChange} onBlur={() => send()} />
       <p className="notes__state" aria-live="polite">
         {status === 'saving' && t('noteSaving')}
         {status === 'saved' && t('noteSaved')}
         {status === 'error' && <button type="button" className="note__btn" onClick={() => send()}>{t('noteError')}</button>}
+        {status === 'waiting' && t('noteWaiting')}
       </p>
     </div>
   )
@@ -305,7 +315,7 @@ function Phase({ kit, phase, slot, number, count, off, onAsk, onBot }) {
           return (
             <div key={step.key} className="step">
               <label className="step__row">
-                <input type="checkbox" className={'tick' + (step.only_if ? ' tick--opt' : '')} checked={ticked.has(step.key)} disabled={off}
+                <input type="checkbox" className={'tick' + (step.only_if ? ' tick--opt' : '')} checked={ticked.has(step.key)}
                   onChange={() => toggleTick(kit.id, step.key)} />
                 <span className="chip">{step.key}</span>
                 <span className="step__text">
@@ -333,7 +343,7 @@ function Phase({ kit, phase, slot, number, count, off, onAsk, onBot }) {
         )}
         {phase.checkpoint && (
           <label className="band band--green">
-            <input type="checkbox" className="tick tick--light" checked={ticked.has(phase.checkpoint.key)} disabled={off}
+            <input type="checkbox" className="tick tick--light" checked={ticked.has(phase.checkpoint.key)}
               onChange={() => toggleTick(kit.id, phase.checkpoint.key)} />
             <span>
               <b>{t('checkpoint', { n: name })}</b>{' '}<Rich text={phase.checkpoint.text} />
@@ -378,7 +388,7 @@ function UpdateBand({ kit }) {
 export default function KitView({ kit, onBack, onAbout, fromUpdate = false }) {
   const { t } = useLang()
   useStopOnLeave()
-  const { saved, notice, load } = useKits()
+  const { saved, notice, load, waiting } = useKits()
   const phases = partsOf(kit.content?.phases)
   const links = partsOf(kit.content?.links).filter(l => isWebLink(l.url))
   // Big steps that count are numbered 1, 2, 3; "only if" ones get no number.
@@ -428,7 +438,7 @@ export default function KitView({ kit, onBack, onAbout, fromUpdate = false }) {
         <span className="pill pill--amber">v{kit.kit_version}</span>
       </header>
       <main className="body">
-        {saved && <p className="note" role="status">{t('offlineKit')} <button type="button" className="note__btn" onClick={() => load(true)}>{t('retry')}</button></p>}
+        {saved && <p className="note" role="status">{waiting ? t('offlineKitWaiting', { n: waiting }) : t('offlineKit')} <button type="button" className="note__btn" onClick={() => load(true)}>{t('retry')}</button></p>}
         {notice && <p className="note note--red" role="alert">{t(notice)}</p>}
         <UpdateBand kit={kit} />
         <KitHead kit={kit} />

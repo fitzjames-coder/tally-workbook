@@ -71,7 +71,9 @@ export const STRINGS = {
     noteSaved: 'Saved',
     noteError: 'Not saved. Tap to try again.',
     errNoteLater: 'A note has not been saved yet. Open the kit and it is sent again.',
-    offlineKit: 'No connection. This is the copy saved on this device. Ticks and notes are switched off until you are back online.',
+    offlineKit: 'No connection. This is the copy saved on this device. Ticks and notes still work: they are kept here and sent when you are back online.',
+    offlineKitWaiting: 'No connection. This is the copy saved on this device. Ticks and notes still work. Waiting to send: {n}.',
+    noteWaiting: 'Kept on this phone. Sent when you are back online.',
 
     importTitle: 'Import a kit',
     importBody: 'Paste a kit block or choose a kit file. Free, exact layout.',
@@ -317,7 +319,9 @@ export const STRINGS = {
     noteSaved: 'Gespeichert',
     noteError: 'Nicht gespeichert. Tippe, um es erneut zu versuchen.',
     errNoteLater: 'Eine Notiz wurde noch nicht gespeichert. Öffne das Kit, dann wird sie erneut gesendet.',
-    offlineKit: 'Keine Verbindung. Das ist die auf diesem Gerät gespeicherte Kopie. Häkchen und Notizen sind ausgeschaltet, bis du wieder online bist.',
+    offlineKit: 'Keine Verbindung. Das ist die auf diesem Gerät gespeicherte Kopie. Häkchen und Notizen gehen trotzdem: Sie bleiben hier und werden gesendet, sobald du wieder online bist.',
+    offlineKitWaiting: 'Keine Verbindung. Das ist die auf diesem Gerät gespeicherte Kopie. Häkchen und Notizen gehen trotzdem. Wartet auf Senden: {n}.',
+    noteWaiting: 'Auf diesem Gerät gespeichert. Wird gesendet, sobald du wieder online bist.',
 
     importTitle: 'Kit importieren',
     importBody: 'Füge einen Kit-Block ein oder wähle eine Kit-Datei. Kostenlos, exaktes Layout.',

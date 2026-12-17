@@ -129,10 +129,16 @@ const path = require('path');
   await aiCard.getByRole('radio', { name: 'Detailed' }).click();
   await page.getByRole('button', { name: 'Back' }).click(); await page.reload({ waitUntil: 'networkidle' }); await page.waitForSelector('.tabs'); await newKit();
   say('3 kept level', await page.locator('[role=radio][aria-checked=true]').innerText());
+  await page.locator('[role=radio][aria-checked=true]').focus(); await page.keyboard.press('ArrowRight');
+  say('3 arrow key: checked, focused, tab stops', [await page.locator('[role=radio][aria-checked=true]').innerText(), await page.evaluate(() => document.activeElement?.textContent), await page.locator('[role=radio]').evaluateAll(els => els.map(e => e.tabIndex))]);
+  await page.keyboard.press('ArrowLeft');
 
   // 4 a ChatGPT-style answer with words around a code block imports
   const prompt = await page.evaluate(() => navigator.clipboard.readText());
-  const example = prompt.split('A SHORT EXAMPLE (concise, no pictures)\n')[1].split('\n')[0];
+  const example = prompt.split('A SHORT EXAMPLE (no pictures)\n')[1].split('\n')[0];
+  // the prompt itself, still on the clipboard, is turned down
+  await page.getByRole('button', { name: 'Paste' }).click(); await page.waitForTimeout(300);
+  say('4 prompt pasted', await page.locator('.way__problem').innerText());
   const reply = "Here's your kit for TALLY Workbook:\n\n```json\n" + JSON.stringify(JSON.parse(example), null, 2) + "\n```\n\nImport it and tick as you go!";
   await clip(reply); await page.getByRole('button', { name: 'Paste' }).click(); await page.waitForSelector('.found');
   say('4 found', await page.innerText('.found'));

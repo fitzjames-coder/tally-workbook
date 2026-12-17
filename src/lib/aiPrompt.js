@@ -5,6 +5,9 @@
 // asks for the kit in the language of your question.
 
 export const LEVELS = ['simple', 'concise', 'detailed']
+// The first line of the prompt. A paste that holds it is the prompt itself,
+// not the AI's answer (its example would otherwise import as a kit).
+export const PROMPT_MARK = 'TALLY WORKBOOK KIT REQUEST'
 
 const LEVEL_RULES = {
   simple: 'SIMPLE: the shortest kit that still gets the job done. Few big steps, one short line per action, a dark box only where something must be typed or clicked exactly. No table, no drawings, no "only if" lines unless the task really branches. A checkpoint only on the big steps where a mistake would be costly.',
@@ -49,7 +52,7 @@ const EXAMPLE = {
 export function formatPrompt(level) {
   const lv = LEVELS.includes(level) ? level : 'concise'
   return [
-    'TALLY WORKBOOK KIT REQUEST',
+    PROMPT_MARK,
     '',
     'I use a phone app called TALLY Workbook. It holds step-by-step instructions as "kits": big steps, lettered lines I tick off, dark boxes for exact values, coloured bands for checkpoints and warnings, and pictures. Answer the question at the end of this message with ONE kit in the exact format below, so I can import it.',
     '',
@@ -59,7 +62,7 @@ export function formatPrompt(level) {
     'HOW TO DELIVER IT',
     '- If the kit has pictures, give it as a downloadable file named <id>.kit.json (use your file or code tool if you have one).',
     '- Otherwise, or if you can\'t make files, put the whole kit in ONE code block. Nothing else inside the block.',
-    '- Plain JSON only: double quotes, no comments, no trailing commas. Write the version in quotes, for example "1.0".',
+    '- Plain JSON only: double quotes, no comments, no trailing commas.',
     '- Outside the file or block, at most one short sentence. Don\'t repeat the steps in your answer.',
     '',
     'THE KIT (one JSON object)',
@@ -69,35 +72,36 @@ export function formatPrompt(level) {
     `- "source": "ChatGPT" (or your own name). "level": "${lv}".`,
     '- Optional: "summary" (one or two sentences), "needs" (list of things to have ready), "notes" (list of assumptions), "watch" and "stop" (one warning each for the whole kit), "group" (a short name to file the kit under), "links" (list of {"label", "url"}, web addresses only).',
     '- "phases": the big steps, in order, at least one.',
+    '- Every field is one text unless it says list. "needs", "notes", "links", "steps", "boxes" and "items" are lists.',
     '',
     'A BIG STEP',
     '- "key": short and unique among big steps: "1", "2", "3"; a fallback big step can be "F".',
     '- "title". Optional: "tool" (the app, machine or place), "input", "output" (with exact file names), "intro" (one paragraph), "picture" (a picture name), "note" (a plain remark), "watch" (amber warning), "stop" (red stop rule), "only_if" (makes the whole big step conditional, for example "Step 3 fails").',
-    '- "steps": the lettered lines. Optional "checkpoint": {"key", "text", "items"}: one tick that confirms the big step worked; "items" is an optional list of conditions that must all hold.',
-    '- Optional "table": {"head": [..], "rows": [[..], ..]}, every row as wide as the head. At most one per big step.',
+    '- "steps": the lettered lines. Optional "checkpoint": {"key", "text", "items"}: one tick that confirms the big step worked, saying what I should see; "items" is an optional list of conditions that must all hold. At most one checkpoint per big step.',
+    '- Optional "table": {"head": [..], "rows": [[..], ..]}. Every heading has text, there is at least one row, and every row is as wide as the head. At most one per big step.',
     '',
     'A LINE',
     '- "key": the chip shown next to it, for example "2c": the big step\'s key plus a letter. A checkpoint\'s key is "C" plus the big step\'s key, for example "C2". Every key in the kit must be unique. At most 12 characters: letters, digits, dot, dash or underscore.',
     '- "text": the instruction, one action per line.',
-    '- Optional "boxes": list of {"label", "text"} dark boxes under the line, for menu paths (MENU ▸ Item), commands, exact values and names to type or save as.',
+    '- Optional "boxes": list of {"label", "text"} dark boxes under the line, for menu paths (MENU ▸ Item), commands, exact values and names to type or save as. Each box is always {"label", "text"}, never a bare text.',
     '- Optional "only_if": makes the line conditional, for example "The button is greyed out". Optional "picture": a picture name.',
     '',
     'TEXT MARKS',
     'Plain text only, never HTML. Three marks work: `exact name` for anything typed as written, **strong**, and [label](https://address) for a link.',
     '',
     'PICTURES',
-    '- "pictures" maps a name (same rule as keys) to {"alt", "svg"} for a drawing or {"alt", "data"} for an image.',
-    '- A drawing is SVG text starting with <svg, with xmlns="http://www.w3.org/2000/svg" and a viewBox. Simple shapes and labels only: no scripts, no links, no external images or fonts. "alt" is the caption shown under it.',
+    '- "pictures" maps a short name, such as "p1", "p2" (at most 12 characters, same rule as keys), to {"alt", "svg"} for a drawing or {"alt", "data"} for an image. "alt" is the caption shown under it.',
+    '- A drawing is SVG text starting with <svg, with a viewBox, written on ONE line, with single quotes inside it so the JSON stays valid. Simple shapes and labels only: no scripts, no links, no external images or fonts.',
     '- An image is a "data:image/png;base64,..." or jpeg address, shrunk first. The whole kit must stay under 1 MB.',
-    '- A big step or a line shows a picture by naming it in "picture".',
     '',
     'RULES',
-    '- Put a checkpoint wherever I could get it wrong without noticing, and say in it what I should see.',
+    '- How many checkpoints, warnings and pictures to use follows the detail level above.',
     '- Never invent menu names, values or file names. If you are not sure, say so in the line or in "notes".',
     '- If I ask for changes later, send the whole kit again with the same id, a higher version (1.1, 1.2, ...), and the same keys for lines that mean the same thing, so my ticks stay.',
+    '- If my question below is missing, reply only: Ready.',
     '',
-    'A SHORT EXAMPLE (concise, no pictures)',
-    JSON.stringify(EXAMPLE),
+    'A SHORT EXAMPLE (no pictures)',
+    JSON.stringify({ ...EXAMPLE, level: lv }),
     '',
     'MY QUESTION:',
     '',

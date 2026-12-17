@@ -5,7 +5,7 @@ import { useKits } from './KitsContext'
 import { MAX_KIT_CHARS, readKit, rowFromKit } from './lib/kitFormat'
 import { sameGroupAs } from './lib/kits'
 import { compareVersions, updateKit as mergeVersion } from './lib/kitUpdate'
-import { LEVELS, formatPrompt } from './lib/aiPrompt'
+import { LEVELS, PROMPT_MARK, formatPrompt } from './lib/aiPrompt'
 import { copyText } from './lib/copy'
 import { SAMPLE_KIT, SAMPLE_SOURCE } from './lib/sampleKit'
 import LangStrip from './components/LangStrip'
@@ -84,6 +84,8 @@ export default function NewKit({ onBack, onAbout, onDone }) {
   }
 
   function take(raw, byHand = false) {
+    // The format prompt itself, still on the clipboard: not the AI's answer.
+    if (typeof raw === 'string' && raw.includes(PROMPT_MARK)) { setFound(null); setProblem({ error: 'errKitIsPrompt' }); return }
     clearNotice()
     sent.current = null // an earlier try no longer decides when this screen is done
     updating.current = null
@@ -261,13 +263,22 @@ function OtherAi() {
   async function onCopy() {
     setState((await copyText(formatPrompt(level))) ? 'done' : 'failed')
   }
+  // Arrow keys move the choice, as in any radio group.
+  function onKey(e) {
+    const step = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 0
+    if (!step) return
+    e.preventDefault()
+    const next = LEVELS[(LEVELS.indexOf(level) + step + LEVELS.length) % LEVELS.length]
+    pick(next)
+    e.currentTarget.querySelector('[data-level="' + next + '"]')?.focus()
+  }
   return (
     <section className="card way" aria-labelledby="ai-title">
       <h2 className="card__title" id="ai-title"><IconCopy size={18} /> {t('aiTitle')}</h2>
       <p className="card__meta">{t('aiBody')}</p>
-      <div className="levels" role="radiogroup" aria-label={t('aiLevel')}>
+      <div className="levels" role="radiogroup" aria-label={t('aiLevel')} onKeyDown={onKey}>
         {LEVELS.map(v => (
-          <button key={v} type="button" role="radio" aria-checked={level === v}
+          <button key={v} type="button" role="radio" aria-checked={level === v} tabIndex={level === v ? 0 : -1} data-level={v}
             className={'btn levels__btn' + (level === v ? ' btn--navy' : ' btn--line')} onClick={() => pick(v)}>{t(LEVEL_LABEL[v])}</button>
         ))}
       </div>

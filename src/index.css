@@ -553,7 +553,7 @@ a { color: var(--deep); }
 
 /* From another AI (Step 6b, Screen 5) */
 .levels { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 10px 0 0; }
-.levels__btn { min-height: 44px; padding: 6px 4px; font-size: 0.88rem; }
+.levels__btn { min-height: 44px; padding: 6px 2px; font-size: 0.84rem; overflow-wrap: anywhere; }
 .levels__hint { margin: 8px 0 0; font-size: 0.84rem; color: var(--navy); }
 .way__wide { width: 100%; margin: 10px 0 0; }
 .note--green { background: var(--green); color: var(--cream); }

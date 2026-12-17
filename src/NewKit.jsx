@@ -1,18 +1,19 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { rememberedGroups } from './lib/groupMemory'
 import { useLang } from './lib/i18n'
 import { useKits } from './KitsContext'
 import { MAX_KIT_CHARS, readKit, rowFromKit } from './lib/kitFormat'
 import { sameGroupAs } from './lib/kits'
 import { compareVersions, updateKit as mergeVersion } from './lib/kitUpdate'
-import { LEVELS, PROMPT_MARK, formatPrompt } from './lib/aiPrompt'
+import { BOT_SOURCE, LANGS, LEVELS, PROMPT_MARK, formatPrompt } from './lib/aiPrompt'
+import { askBot } from './lib/bot'
 import { copyText } from './lib/copy'
 import { SAMPLE_KIT, SAMPLE_SOURCE } from './lib/sampleKit'
 import LangStrip from './components/LangStrip'
-import { IconBack, IconCopy, IconFile, IconImport, IconPaste } from './components/Icons'
+import { IconBack, IconBot, IconCopy, IconFile, IconImport, IconPaste } from './components/Icons'
 
-// New kit: Import by paste or by file, and the built-in sample.
-// "From another AI" and "Ask the bot" join this screen in later steps.
+// New kit: Import by paste or by file, From another AI (6b), Ask the bot
+// (Step 7), and the built-in sample.
 
 // The row id made for a kit, kept for as long as the app stays open. If
 // the same kit is read again after a try whose answer was lost, the same
@@ -32,6 +33,8 @@ export default function NewKit({ onBack, onAbout, onDone }) {
   const [typed, setTyped] = useState('')
   const [found, setFound] = useState(null)     // { kit, facts, rowId, update? }: read and ready to import or to update
   const [problem, setProblem] = useState(null) // { error, vars }: why the text was turned down
+  const [origin, setOrigin] = useState('import') // the card that read the kit, where its answer shows: import | bot
+  const [botBusy, setBotBusy] = useState(false)  // the bot is writing a kit
   const filePicker = useRef(null)
   const sent = useRef(null)     // the id of the row this screen last asked to add
   const sampleId = useRef(null) // one id for the sample, however often it is asked for
@@ -83,7 +86,8 @@ export default function NewKit({ onBack, onAbout, onDone }) {
     return null
   }
 
-  function take(raw, byHand = false) {
+  function take(raw, byHand = false, from = 'import') {
+    setOrigin(from)
     // The format prompt itself, still on the clipboard: not the AI's answer.
     if (typeof raw === 'string' && raw.includes(PROMPT_MARK)) { setFound(null); setProblem({ error: 'errKitIsPrompt' }); return }
     clearNotice()
@@ -91,6 +95,7 @@ export default function NewKit({ onBack, onAbout, onDone }) {
     updating.current = null
     carry.current = null
     const result = readKit(raw)
+    if (result.ok && from === 'bot') result.kit.source = BOT_SOURCE // the bot signs its own kits
     if (!result.ok) {
       setFound(null)
       setProblem(result)
@@ -108,6 +113,7 @@ export default function NewKit({ onBack, onAbout, onDone }) {
   // Takes the kit straight from the clipboard where the phone allows it;
   // otherwise opens a box to paste into by hand.
   async function onPaste() {
+    setOrigin('import')
     setProblem(null)
     setFound(null)
     let clip = ''
@@ -120,6 +126,7 @@ export default function NewKit({ onBack, onAbout, onDone }) {
     const file = e.target.files?.[0]
     e.target.value = '' // the same file can be chosen again
     if (!file) return
+    setOrigin('import')
     setTyping(false)
     setFound(null)
     // The limit counts characters; a file's size counts bytes, up to 4 per character.
@@ -173,6 +180,32 @@ export default function NewKit({ onBack, onAbout, onDone }) {
     LANG_LABEL[found.kit.language] ? t(LANG_LABEL[found.kit.language]) : found.kit.language.toUpperCase(),
   ].filter(Boolean).join(' · ')
 
+  // What was read, and why it was turned down: shown in the card it came from.
+  const results = (
+    <>
+          {problem && <p className="note note--red way__problem" role="alert">{t(problem.error, problem.vars)}</p>}
+
+          {found && (
+            <div className="found" role="status">
+              <p className="found__label">{found.update ? t('kitNewer') : t('kitFound')}</p>
+              <p className="found__head">
+                <span className="kit__title">{found.kit.title}</span>
+                {found.update
+                  ? <span className="pill pill--amber">{t('versionStep', { from: found.update.twin.kit_version, to: found.kit.version })}</span>
+                  : <span className="pill pill--amber">v{found.kit.version}</span>}
+              </p>
+              <p className="found__facts">{found.update ? t('updateCounts', found.update.counts) : facts}</p>
+              {found.update && <p className="found__facts">{t('updateKeeps')}</p>}
+              {found.progress && <p className="found__facts">{found.update ? t('progressNotOnUpdate') : t('progressFacts', { ticks: found.progress.ticks.length, notes: Object.keys(found.progress.notes).length })}</p>}
+              <div className="sheet__row">
+                <button type="button" className="btn btn--cream" onClick={() => setFound(null)}>{t('cancel')}</button>
+                <button type="button" className="btn btn--amber" disabled={locked} onClick={onImport}>{found.update ? t('updateKitBtn') : t('importKit')}</button>
+              </div>
+            </div>
+          )}
+    </>
+  )
+
   return (
     <div className="app">
       <LangStrip onAbout={onAbout} />
@@ -205,27 +238,13 @@ export default function NewKit({ onBack, onAbout, onDone }) {
             </div>
           )}
 
-          {problem && <p className="note note--red way__problem" role="alert">{t(problem.error, problem.vars)}</p>}
-
-          {found && (
-            <div className="found" role="status">
-              <p className="found__label">{found.update ? t('kitNewer') : t('kitFound')}</p>
-              <p className="found__head">
-                <span className="kit__title">{found.kit.title}</span>
-                {found.update
-                  ? <span className="pill pill--amber">{t('versionStep', { from: found.update.twin.kit_version, to: found.kit.version })}</span>
-                  : <span className="pill pill--amber">v{found.kit.version}</span>}
-              </p>
-              <p className="found__facts">{found.update ? t('updateCounts', found.update.counts) : facts}</p>
-              {found.update && <p className="found__facts">{t('updateKeeps')}</p>}
-              {found.progress && <p className="found__facts">{found.update ? t('progressNotOnUpdate') : t('progressFacts', { ticks: found.progress.ticks.length, notes: Object.keys(found.progress.notes).length })}</p>}
-              <div className="sheet__row">
-                <button type="button" className="btn btn--cream" onClick={() => setFound(null)}>{t('cancel')}</button>
-                <button type="button" className="btn btn--amber" disabled={locked} onClick={onImport}>{found.update ? t('updateKitBtn') : t('importKit')}</button>
-              </div>
-            </div>
-          )}
+          {origin === 'import' && results}
         </section>
+
+        <BotCard locked={locked} busy={botBusy} setBusy={setBotBusy} onKit={(text) => take(text, false, 'bot')}
+          onStart={() => { setOrigin('bot'); setFound(null); setProblem(null) }} onError={(error) => { setOrigin('bot'); setFound(null); setProblem({ error }) }}>
+          {origin === 'bot' && results}
+        </BotCard>
 
         <OtherAi />
 
@@ -243,46 +262,98 @@ export default function NewKit({ onBack, onAbout, onDone }) {
   )
 }
 
-// From another AI (Step 6b, brief L8 and L9, Screen 5): pick a level, copy
-// the format prompt, paste it into ChatGPT with your question, and import
-// what comes back above. The level you pick is kept on this phone.
-const LEVEL_KEY = 'workbook-ai-level'
-const LEVEL_LABEL = { simple: 'levelSimple', concise: 'levelConcise', detailed: 'levelDetailed' }
-function savedLevel() {
-  try { const v = localStorage.getItem(LEVEL_KEY); return LEVELS.includes(v) ? v : 'concise' } catch { return 'concise' }
-}
-function OtherAi() {
-  const { t } = useLang()
-  const [level, setLevel] = useState(savedLevel)
-  const [state, setState] = useState('idle') // idle | done | failed
-  function pick(v) {
-    setLevel(v)
-    setState('idle')
-    try { localStorage.setItem(LEVEL_KEY, v) } catch { /* kept for this visit only */ }
-  }
-  async function onCopy() {
-    setState((await copyText(formatPrompt(level))) ? 'done' : 'failed')
-  }
-  // Arrow keys move the choice, as in any radio group.
+// One choice out of a few, as a row of buttons that acts as a radio group:
+// the arrow keys move the choice.
+function Choice({ label, options, value, onPick, labelOf, wide }) {
   function onKey(e) {
     const step = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 0
     if (!step) return
     e.preventDefault()
-    const next = LEVELS[(LEVELS.indexOf(level) + step + LEVELS.length) % LEVELS.length]
-    pick(next)
-    e.currentTarget.querySelector('[data-level="' + next + '"]')?.focus()
+    const next = options[(options.indexOf(value) + step + options.length) % options.length]
+    onPick(next)
+    e.currentTarget.querySelector('[data-v="' + next + '"]')?.focus()
+  }
+  return (
+    <div className={'levels' + (wide ? ' levels--two' : '')} role="radiogroup" aria-label={label} onKeyDown={onKey}>
+      {options.map(v => (
+        <button key={v} type="button" role="radio" aria-checked={value === v} tabIndex={value === v ? 0 : -1} data-v={v}
+          className={'btn levels__btn' + (value === v ? ' btn--navy' : ' btn--line')} onClick={() => onPick(v)}>{labelOf(v)}</button>
+      ))}
+    </div>
+  )
+}
+
+// A choice kept on this phone, so the card opens the way you left it.
+function useKept(key, options, fallback) {
+  const [value, setValue] = useState(() => {
+    try { const v = localStorage.getItem(key); return options.includes(v) ? v : fallback } catch { return fallback }
+  })
+  const pick = useCallback((v) => {
+    setValue(v)
+    try { localStorage.setItem(key, v) } catch { /* kept for this visit only */ }
+  }, [key])
+  return [value, pick]
+}
+
+const LEVEL_LABEL = { simple: 'levelSimple', concise: 'levelConcise', detailed: 'levelDetailed' }
+
+// Ask the bot (Step 7, brief L8 and L9, Screen 5): type what you need, pick
+// a level and the kit's language, and the bot writes the kit. It comes back
+// to be read and imported like any other kit (children shows that here).
+function BotCard({ locked, busy, setBusy, onKit, onStart, onError, children }) {
+  const { lang, t } = useLang()
+  const [question, setQuestion] = useState('')
+  const [level, setLevel] = useKept('workbook-bot-level', LEVELS, 'concise')
+  const [kitLang, setKitLang] = useKept('workbook-bot-lang', LANGS, lang)
+  const alive = useRef(true)
+  useEffect(() => { alive.current = true; return () => { alive.current = false } }, [])
+  async function onMake() {
+    if (busy || !question.trim()) return
+    onStart()
+    setBusy(true)
+    const answer = await askBot({ mode: 'kit', level, lang: kitLang, question: question.trim() })
+    if (!alive.current) return
+    setBusy(false)
+    if (answer.ok) onKit(answer.text)
+    else onError(answer.error)
+  }
+  return (
+    <section className="card way" aria-labelledby="bot-title" aria-busy={busy}>
+      <h2 className="card__title" id="bot-title"><IconBot size={18} /> {t('botTitle')}</h2>
+      <p className="card__meta">{t('botBody')}</p>
+      <label className="notes__label" htmlFor="bot-question">{t('botLabel')}</label>
+      <textarea id="bot-question" className="notes__box way__box" rows={3} value={question} maxLength={2000}
+        placeholder={t('botPlaceholder')} readOnly={busy} onChange={(e) => setQuestion(e.target.value)} />
+      <Choice label={t('aiLevel')} options={LEVELS} value={level} onPick={setLevel} labelOf={(v) => t(LEVEL_LABEL[v])} />
+      <p className="levels__hint">{t('aiHint_' + level)}</p>
+      <p className="levels__label" aria-hidden="true">{t('kitLanguage')}</p>
+      <Choice label={t('kitLanguage')} options={LANGS} value={kitLang} onPick={setKitLang} labelOf={(v) => t(v === 'de' ? 'langDe' : 'langEn')} wide />
+      <button type="button" className="btn btn--amber way__wide" disabled={locked || busy || !question.trim()} onClick={onMake}>{t('botMake')}</button>
+      {busy && <p className="note" role="status">{t('botWorking')}</p>}
+      {children}
+    </section>
+  )
+}
+
+// From another AI (Step 6b, brief L8 and L9, Screen 5): pick a level and the
+// kit's language, copy the format prompt, paste it into ChatGPT with your
+// question, and import what comes back above. The choices are kept on this phone.
+function OtherAi() {
+  const { lang, t } = useLang()
+  const [level, setLevel] = useKept('workbook-ai-level', LEVELS, 'concise')
+  const [kitLang, setKitLang] = useKept('workbook-ai-lang', LANGS, lang)
+  const [state, setState] = useState('idle') // idle | done | failed
+  async function onCopy() {
+    setState((await copyText(formatPrompt(level, kitLang))) ? 'done' : 'failed')
   }
   return (
     <section className="card way" aria-labelledby="ai-title">
       <h2 className="card__title" id="ai-title"><IconCopy size={18} /> {t('aiTitle')}</h2>
       <p className="card__meta">{t('aiBody')}</p>
-      <div className="levels" role="radiogroup" aria-label={t('aiLevel')} onKeyDown={onKey}>
-        {LEVELS.map(v => (
-          <button key={v} type="button" role="radio" aria-checked={level === v} tabIndex={level === v ? 0 : -1} data-level={v}
-            className={'btn levels__btn' + (level === v ? ' btn--navy' : ' btn--line')} onClick={() => pick(v)}>{t(LEVEL_LABEL[v])}</button>
-        ))}
-      </div>
+      <Choice label={t('aiLevel')} options={LEVELS} value={level} onPick={(v) => { setLevel(v); setState('idle') }} labelOf={(v) => t(LEVEL_LABEL[v])} />
       <p className="levels__hint">{t('aiHint_' + level)}</p>
+      <p className="levels__label" aria-hidden="true">{t('kitLanguage')}</p>
+      <Choice label={t('kitLanguage')} options={LANGS} value={kitLang} onPick={(v) => { setKitLang(v); setState('idle') }} labelOf={(v) => t(v === 'de' ? 'langDe' : 'langEn')} wide />
       <button type="button" className="btn btn--line way__wide" onClick={onCopy}>{t('aiCopy')}</button>
       {state === 'done' && <p className="note note--green" role="status">{t('aiCopied')}</p>}
       {state === 'failed' && <p className="note note--red" role="alert">{t('aiCopyFailed')}</p>}

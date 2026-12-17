@@ -557,3 +557,11 @@ a { color: var(--deep); }
 .levels__hint { margin: 8px 0 0; font-size: 0.84rem; color: var(--navy); }
 .way__wide { width: 100%; margin: 10px 0 0; }
 .note--green { background: var(--green); color: var(--cream); }
+
+/* Read aloud and web photos (Step 6c) */
+.phase__tools { display: flex; flex-wrap: wrap; gap: 0 8px; align-items: center; }
+.listen { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; margin: 10px 0 2px; padding: 2px 12px; border-radius: 8px; border: 1px solid var(--navy); background: #fff; color: var(--navy); font-size: 0.88rem; }
+.listen--on { background: var(--navy); color: var(--cream); }
+.khead > .listen { margin: 0 0 8px; }
+.kpic__credit { color: var(--deep, #005281); text-decoration: underline; overflow-wrap: anywhere; }
+.kpic--broken .kpic__credit { display: inline; }

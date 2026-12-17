@@ -32,6 +32,7 @@ Every walk ends with a line `PROBLEMS: []` when nothing went wrong.
 | check_app12.js | Pictures from the kit file, full-size view, a drawing that tries to run code (Step 5) |
 | check_app13.js | Share: a kit file with ticks and notes, the download fallback, and importing one (Step 6a) |
 | check_app14.js | From another AI: the format prompt with three levels, and a reply pasted back (Step 6b) |
+| check_app15.js | Read aloud with the phone's voice, and real photos from the web (Step 6c) |
 | check_reader.mjs | The kit reader on good and broken kit text (bundle first, see its top lines) |
 | shot.js | Screenshots of a local HTML page at phone width |
 | make_icons.py | The placeholder home-screen icons |

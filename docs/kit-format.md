@@ -81,8 +81,14 @@ Kit text is never treated as HTML.
 
 ## Pictures
 
-`pictures` maps a name to `{ "alt", "svg" }` for a drawn diagram, or
-`{ "alt", "data" }` for an embedded picture (`data:image/...`). Picture names
+`pictures` maps a name to `{ "alt", "svg" }` for a drawn diagram,
+`{ "alt", "data" }` for an embedded picture (`data:image/...`), or
+`{ "alt", "url", "page" }` for a real photo from the web (ruled 17 Dec,
+Alpha): `url` is the https address of the image itself, `page` the https
+page it is on. A web photo shows inside the step like any picture, with
+"Photo: site" under it linking to its page. It loads only with a
+connection, can vanish if the site removes it, and is fetched without
+telling the site which page asked (no referrer). It runs no code. Picture names
 follow the same rule as keys. A step or a big step shows a picture by naming
 it in `picture`. A big step's picture shows under its opening line, a
 step's picture under its text and boxes. Tap a picture to see it full size.

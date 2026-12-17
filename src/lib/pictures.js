@@ -67,5 +67,14 @@ export function pictureSrc(pic) {
     return svg ? 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg) : null
   }
   if (typeof pic.data === 'string' && /^data:image\/(png|jpe?g|gif|webp|svg\+xml);base64,/i.test(pic.data)) return pic.data
+  if (isWebPhoto(pic)) return pic.url
   return null
+}
+
+// A real photo from the web (ruled 17 Dec, Alpha): only an https address.
+export const isWebPhoto = (pic) => typeof pic?.url === 'string' && /^https:\/\//i.test(pic.url) && !pic.svg && !pic.data
+
+// The website a photo comes from, as shown under it: "example.com".
+export function siteOf(address) {
+  try { return new URL(address).hostname.replace(/^www\./, '') } catch { return '' }
 }

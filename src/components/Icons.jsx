@@ -8,6 +8,12 @@ function Svg({ size = 18, children }) {
   )
 }
 
+export const IconSpeaker = (p) => (
+  <Svg {...p}><path d="M4 9v6h4l5 4V5L8 9H4z" /><path d="M16.5 8.5a5 5 0 0 1 0 7" /><path d="M19 6a8.5 8.5 0 0 1 0 12" /></Svg>
+)
+export const IconStop = (p) => (
+  <Svg {...p}><rect x="6" y="6" width="12" height="12" rx="2" /></Svg>
+)
 export const IconShare = (p) => (
   <Svg {...p}><path d="M12 3v12" /><path d="M8 7l4-4 4 4" /><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7" /></Svg>
 )

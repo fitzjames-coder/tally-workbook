@@ -158,3 +158,29 @@ export function formatPrompt(level, lang = null, forBot = false, forDeposit = fa
     '',
   ].join('\n')
 }
+
+// TALLY Workbook Heads Up (17 Dec 2026): a short note for any AI, Claude or
+// ChatGPT, dropped into a new or ongoing conversation. It asks for nothing
+// now; it says a Workbook prompt may come later, asks the AI to check before
+// long instructions, and to name longer sets of steps lightly.
+export const HEADS_UP_MARK = 'TALLY WORKBOOK HEADS UP'
+export const HEADS_UP = [
+  HEADS_UP_MARK,
+  '',
+  'No action needed right now. Please read this and reply in one short line that you understand it.',
+  '',
+  'I use a phone app called TALLY Workbook that holds step-by-step instructions as checklists, called kits. Later in this conversation I may ask you to turn a set of instructions into a Workbook kit. If I do, I will paste a separate prompt that tells you the exact format and how to hand it over. Until then, just carry on with me as normal.',
+  '',
+  'From now on, two small things:',
+  '1. Before you give me a long or intricate set of instructions (many steps, sub-steps or exact values), ask me first whether I want it here in the chat, or whether I would rather give you my Workbook prompt first.',
+  '2. When you give me a longer set of steps, give it a short name, for example "Set 1: Mount the antenna", so I can point to it later. Keep it light: no special format.',
+  '',
+].join('\n')
+
+// Convention Drift (17 Dec 2026): a short reminder for any conversation that
+// has drifted from Fitz's working conventions, above all the card style.
+export const DRIFT = [
+  'CONVENTION DRIFT: You are drifting. Go back to my Working Conventions Brief and Annex A now, above all the card style.',
+  'Anything I must do, test or choose comes as the same card as earlier in this chat: steps with a "What you see" line, Pass when / Fail if / By design bands, tap buttons. Decisions as cards too. Briefings short, result first.',
+  'Reply in one line, then resend your last reply in the right format if it drifted.',
+].join('\n')

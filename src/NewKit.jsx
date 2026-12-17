@@ -5,7 +5,7 @@ import { useKits } from './KitsContext'
 import { MAX_KIT_CHARS, readKit, rowFromKit } from './lib/kitFormat'
 import { sameGroupAs } from './lib/kits'
 import { compareVersions, updateKit as mergeVersion } from './lib/kitUpdate'
-import { BOT_SOURCE, LANGS, LEVELS, PROMPT_MARK, formatPrompt } from './lib/aiPrompt'
+import { BOT_SOURCE, DRIFT, HEADS_UP, LANGS, LEVELS, PROMPT_MARK, formatPrompt } from './lib/aiPrompt'
 import { askBot } from './lib/bot'
 import { copyText } from './lib/copy'
 import LangStrip from './components/LangStrip'
@@ -247,6 +247,10 @@ export default function NewKit({ onBack, onAbout, onDone }) {
 
         <DirectDeposit />
 
+        <HeadsUp />
+
+        <Drift />
+
       </main>
     </div>
   )
@@ -372,6 +376,44 @@ function DirectDeposit() {
       <Choice label={t('kitLanguage')} options={LANGS} value={kitLang} onPick={(v) => { setKitLang(v); setState('idle') }} labelOf={(v) => t(v === 'de' ? 'langDe' : 'langEn')} wide />
       <button type="button" className="btn btn--line way__wide" onClick={onCopy}>{t('depositCopy')}</button>
       {state === 'done' && <p className="note note--green" role="status">{t('depositCopied')}</p>}
+      {state === 'failed' && <p className="note note--red" role="alert">{t('aiCopyFailed')}</p>}
+    </section>
+  )
+}
+
+// TALLY Workbook Heads Up (17 Dec 2026): copy a short note for any AI that
+// says a Workbook prompt may come later. It asks for nothing now.
+function HeadsUp() {
+  const { t } = useLang()
+  const [state, setState] = useState('idle') // idle | done | failed
+  async function onCopy() {
+    setState((await copyText(HEADS_UP)) ? 'done' : 'failed')
+  }
+  return (
+    <section className="card way way--heads" aria-labelledby="heads-title">
+      <h2 className="card__title" id="heads-title"><IconCopy size={18} /> {t('headsTitle')}</h2>
+      <p className="card__meta">{t('headsBody')}</p>
+      <button type="button" className="btn btn--line way__wide" onClick={onCopy}>{t('headsCopy')}</button>
+      {state === 'done' && <p className="note note--green" role="status">{t('headsCopied')}</p>}
+      {state === 'failed' && <p className="note note--red" role="alert">{t('aiCopyFailed')}</p>}
+    </section>
+  )
+}
+
+// Convention Drift (17 Dec 2026): copy a reminder that brings a drifting
+// conversation back to the working conventions and the card style.
+function Drift() {
+  const { t } = useLang()
+  const [state, setState] = useState('idle') // idle | done | failed
+  async function onCopy() {
+    setState((await copyText(DRIFT)) ? 'done' : 'failed')
+  }
+  return (
+    <section className="card way way--drift" aria-labelledby="drift-title">
+      <h2 className="card__title" id="drift-title"><IconCopy size={18} /> {t('driftTitle')}</h2>
+      <p className="card__meta">{t('driftBody')}</p>
+      <button type="button" className="btn btn--line way__wide" onClick={onCopy}>{t('driftCopy')}</button>
+      {state === 'done' && <p className="note note--green" role="status">{t('driftCopied')}</p>}
       {state === 'failed' && <p className="note note--red" role="alert">{t('aiCopyFailed')}</p>}
     </section>
   )

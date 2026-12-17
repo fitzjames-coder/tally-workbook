@@ -176,3 +176,11 @@ export const HEADS_UP = [
   '2. When you give me a longer set of steps, give it a short name, for example "Set 1: Mount the antenna", so I can point to it later. Keep it light: no special format.',
   '',
 ].join('\n')
+
+// Convention Drift (17 Dec 2026): a short reminder for any conversation that
+// has drifted from Fitz's working conventions, above all the card style.
+export const DRIFT = [
+  'CONVENTION DRIFT: You are drifting. Go back to my Working Conventions Brief and Annex A now, above all the card style.',
+  'Anything I must do, test or choose comes as the same card as earlier in this chat: steps with a "What you see" line, Pass when / Fail if / By design bands, tap buttons. Decisions as cards too. Briefings short, result first.',
+  'Reply in one line, then resend your last reply in the right format if it drifted.',
+].join('\n')

@@ -405,6 +405,7 @@ a { color: var(--deep); }
 .way--import { background: #E6EFF5; border-color: #005281; border-left: 7px solid #005281; }
 .way--bot { background: #EEF1F7; border-color: #8FA0C4; border-left: 7px solid #8FA0C4; }
 .way--ai { background: #E7F5F0; border-color: #10A37F; border-left: 7px solid #10A37F; }
+.way--drift { background: #FBEAEA; border-color: #D24649; border-left: 7px solid #D24649; }
 .way--heads { background: #F5E8D8; border-color: #0D2049; border-left: 7px solid #0D2049; }
 .way--deposit { background: #FBEEE9; border-color: #D97757; border-left: 7px solid #D97757; }
 .way__row { display: flex; gap: 8px; margin: 10px 0 0; }

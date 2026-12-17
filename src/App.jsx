@@ -17,6 +17,7 @@ export default function App() {
   const { kits, clearNotice } = useKits()
   const [openId, setOpenId] = useState(null) // the kit that is open, or null for the list
   const [fresh, setFresh] = useState(false)  // that kit was just updated
+  const [roadUpdate, setRoadUpdate] = useState(false) // open the roadmap with its Update sheet
   const [about, setAbout] = useState(false)  // About lies over whatever is underneath
   const [tab, setTab] = useState('active')
   const [askLock, setAskLock] = useState(false)
@@ -59,7 +60,7 @@ export default function App() {
   if (about) return <About onBack={() => setAbout(false)} />
 
   if (kit && isRoadmap(kit)) {
-    return <RoadmapView key={kit.id} kit={kit} onAbout={() => setAbout(true)} onBack={() => { clearNotice(); setFresh(false); setOpenId(null); window.scrollTo(0, 0) }} />
+    return <RoadmapView key={kit.id} kit={kit} startUpdate={roadUpdate} onUpdateShown={() => setRoadUpdate(false)} onAbout={() => setAbout(true)} onBack={() => { clearNotice(); setFresh(false); setRoadUpdate(false); setOpenId(null); window.scrollTo(0, 0) }} />
   }
 
   if (kit) {
@@ -75,7 +76,8 @@ export default function App() {
         <button type="button" className="bar__new" onClick={() => { clearNotice(); setShowNew(true); window.scrollTo(0, 0) }}><IconPlus size={16} /> {tab === 'roadmap' ? t('newRoadmap') : t('newKit')}</button>
       </header>
       <main className="body">
-        <KitList tab={tab} onTab={setTab} onOpen={(k) => { clearNotice(); setFresh(false); setOpenId(k.id) }} />
+        <KitList tab={tab} onTab={setTab} onOpen={(k) => { clearNotice(); setFresh(false); setRoadUpdate(false); setOpenId(k.id) }}
+          onUpdate={(k) => { clearNotice(); setFresh(false); setRoadUpdate(true); setOpenId(k.id) }} />
       </main>
       {askLock && (
         <div className="sheet-back" onClick={(e) => { if (e.target === e.currentTarget) setAskLock(false) }}>

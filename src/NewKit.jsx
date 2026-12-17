@@ -7,7 +7,7 @@ import { sameGroupAs } from './lib/kits'
 import { compareVersions, updateKit as mergeVersion } from './lib/kitUpdate'
 import { BOT_SOURCE, DRIFT, HEADS_UP, LANGS, LEVELS, PROMPT_MARK, formatPrompt } from './lib/aiPrompt'
 import { askBot } from './lib/bot'
-import { isRoadmap, looksLikeRoadmap, readRoadmap, rowFromRoadmap } from './lib/roadmapFormat'
+import { isRoadmap, looksLikeRoadmap, readRoadmap, rowFromRoadmap, withChanges } from './lib/roadmapFormat'
 import { copyText } from './lib/copy'
 import LangStrip from './components/LangStrip'
 import { IconBack, IconBot, IconCopy, IconFile, IconImport, IconPaste } from './components/Icons'
@@ -163,7 +163,7 @@ export default function NewKit({ roadmap = false, onBack, onAbout, onDone }) {
     if (!found) return
     if (found.roadmap) {
       const twin = twinOf(found.kit)
-      const row = rowFromRoadmap(found.kit)
+      const row = rowFromRoadmap(twin ? withChanges(found.kit, twin.content) : found.kit)
       if (twin || found.update) {
         if (!twin) { setFound(null); setProblem({ error: 'errKitGone' }); return }
         const turnedDown = versionProblem(found.kit, twin)

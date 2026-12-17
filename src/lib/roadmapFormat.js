@@ -109,3 +109,58 @@ export function roadmapProgress(row) {
   const share = builds > 0 ? buildsDone / builds : (features > 0 ? featuresDone / features : 0)
   return { features, featuresDone, builds, buildsDone, current, share, finished: features > 0 && featuresDone === features }
 }
+
+// What changed between two versions of a roadmap, kept in the new version
+// so the roadmap can say so at the top: added, removed, renamed lines.
+export function roadmapChanges(oldRm, newRm) {
+  const lines = (rm) => {
+    const m = new Map()
+    for (const f of partsOf(rm?.features)) {
+      m.set('F:' + f.key, { key: f.key, title: f.title, feature: true })
+      for (const b of partsOf(f.builds)) m.set('B:' + b.key, { key: b.key, title: b.title, feature: false })
+    }
+    return m
+  }
+  const a = lines(oldRm), b = lines(newRm)
+  const added = [], removed = [], renamed = []
+  for (const [k, v] of b) if (!a.has(k)) added.push(v); else if (a.get(k).title !== v.title) renamed.push({ ...v, was: a.get(k).title })
+  for (const [k, v] of a) if (!b.has(k)) removed.push(v)
+  return { from: oldRm?.version || '', to: newRm.version, added, removed, renamed }
+}
+export function withChanges(newRm, oldRm) {
+  return { ...newRm, changes: roadmapChanges(oldRm, newRm) }
+}
+
+// The text sent back to the conversation: the roadmap as it stands, with my
+// ticks and notes, and what to answer. Works for any AI.
+export function roadmapUpdateText(row, noteOf) {
+  const rm = row.content
+  const ticked = new Set(row.ticks || [])
+  const notes = row.notes || {}
+  const plain = { ...rm }
+  delete plain.changes
+  const lines = []
+  for (const f of partsOf(rm.features)) {
+    lines.push(`[${ticked.has(featureTick(f.key)) ? 'x' : ' '}] Feature ${f.key}: ${f.title}`)
+    for (const b of partsOf(f.builds)) lines.push(`    [${ticked.has(b.key) ? 'x' : ' '}] ${b.key} ${b.title}${b.only_if ? ' (only if wanted)' : ''}`)
+    const raw = noteOf ? noteOf(f.key) : notes[f.key]
+    const n = typeof raw === 'string' ? raw.trim() : ''
+    if (n) lines.push('    My notes: ' + n)
+  }
+  return [
+    'TALLY WORKBOOK ROADMAP UPDATE',
+    '',
+    `This is my roadmap "${rm.title}" (id ${rm.id}, version ${rm.version}) as it stands in my TALLY Workbook app, with my ticks and notes. Look at it together with this conversation.`,
+    '',
+    'Reply with exactly ONE of these:',
+    '- "No change", if the roadmap still fits.',
+    `- The updated roadmap as plain JSON text in one code block, or as a downloadable file named ${rm.id}.roadmap.json. Same id, version raised by 0.1, every key I already have kept, new features or builds given new keys, removed ones left out. Then say in one line what changed.`,
+    '',
+    'WHERE I AM',
+    ...lines,
+    '',
+    'THE ROADMAP',
+    JSON.stringify(plain, null, 1),
+    '',
+  ].join('\n')
+}

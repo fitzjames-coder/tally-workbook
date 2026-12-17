@@ -14,6 +14,12 @@ export const IconSpeaker = (p) => (
 export const IconStop = (p) => (
   <Svg {...p}><rect x="6" y="6" width="12" height="12" rx="2" /></Svg>
 )
+export const IconPause = (p) => (
+  <Svg {...p}><line x1="9" y1="6" x2="9" y2="18" /><line x1="15" y1="6" x2="15" y2="18" /></Svg>
+)
+export const IconPlay = (p) => (
+  <Svg {...p}><path d="M8 5l11 7-11 7V5z" /></Svg>
+)
 export const IconShare = (p) => (
   <Svg {...p}><path d="M12 3v12" /><path d="M8 7l4-4 4 4" /><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7" /></Svg>
 )

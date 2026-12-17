@@ -1,42 +1,57 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useLang } from './lib/i18n'
-import { canSpeak, speak, stopSpeaking } from './lib/speak'
-import { IconSpeaker, IconStop } from './components/Icons'
+import { canSpeak, speak, pauseSpeaking, resumeSpeaking, stopSpeaking, speakingNow, watchSpeaking } from './lib/speak'
+import { IconSpeaker, IconStop, IconPause, IconPlay } from './components/Icons'
 
 // A Listen button (Step 6c): reads one part of the kit aloud with the
-// phone's own voice; tap again to stop. Hidden where the phone has no voice.
-// words() is asked for the text only when tapped.
-let listeners = new Set() // every button hears which part is speaking
-let speaking = null
-function setSpeaking(id) { speaking = id; for (const l of listeners) l(id) }
-
+// phone's own voice. While it reads, the button is Pause; tapped, it keeps
+// the place and becomes Resume, with Stop beside it to end the reading.
+// Hidden where the phone has no voice. words() is asked for the text only
+// when Listen is tapped.
 export default function Listen({ id, words, lang, label }) {
   const { t } = useLang()
-  const [now, setNow] = useState(speaking)
+  const [now, setNow] = useState(speakingNow)
+  const main = useRef(null)
+  const stopRef = useRef(null)
+  const refocus = useRef(false)
+  // Stop goes away when reading ends; if it had focus, focus moves to the
+  // main button instead of the top of the page.
+  useEffect(() => watchSpeaking((next) => {
+    if (stopRef.current && document.activeElement === stopRef.current) refocus.current = true
+    setNow(next)
+  }), [])
   useEffect(() => {
-    listeners.add(setNow)
-    return () => { listeners.delete(setNow) }
-  }, [])
+    if (refocus.current && !stopRef.current) { refocus.current = false; main.current?.focus() }
+  })
   if (!canSpeak()) return null
-  const on = now === id
+  const mine = now?.id === id ? now : null
+  const paused = !!mine?.paused
   function onTap() {
-    if (on) { stopSpeaking(); return }
-    setSpeaking(id)
-    speak(id, words(), lang, (done) => { if (speaking === done) setSpeaking(null) })
+    if (!mine) speak(id, words(), lang)
+    else if (paused) resumeSpeaking()
+    else pauseSpeaking()
   }
+  const what = !mine ? label : paused ? t('listenResumeWhat', { what: label }) : t('listenPauseWhat', { what: label })
   return (
-    <button type="button" className={'listen' + (on ? ' listen--on' : '')} onClick={onTap}
-      aria-label={on ? t('listenStopWhat', { what: label }) : label}>
-      {on ? <IconStop size={16} /> : <IconSpeaker size={16} />} {on ? t('listenStop') : t('listen')}
-    </button>
+    <span className="listen-row">
+      <button ref={main} type="button" className={'listen' + (mine ? ' listen--on' : '')} onClick={onTap} aria-label={what}>
+        {!mine ? <IconSpeaker size={16} /> : paused ? <IconPlay size={16} /> : <IconPause size={16} />}{' '}
+        {!mine ? t('listen') : paused ? t('listenResume') : t('listenPause')}
+      </button>
+      {mine && (
+        <button ref={stopRef} type="button" className="listen listen--stop" onClick={stopSpeaking} aria-label={t('listenStopWhat', { what: label })}>
+          <IconStop size={16} /> {t('listenStop')}
+        </button>
+      )}
+    </span>
   )
 }
 
-// Stops reading when the kit closes, and when the screen locks or another
-// app comes up: the phone pauses its voice then, and the button must not stay on Stop.
+// Pauses reading when the screen locks or another app comes up, so Resume
+// can pick up again; stops it when the kit closes.
 export function useStopOnLeave() {
   useEffect(() => {
-    const onHide = () => { if (document.visibilityState === 'hidden') stopSpeaking() }
+    const onHide = () => { if (document.visibilityState === 'hidden') pauseSpeaking() }
     document.addEventListener('visibilitychange', onHide)
     return () => { document.removeEventListener('visibilitychange', onHide); stopSpeaking() }
   }, [])

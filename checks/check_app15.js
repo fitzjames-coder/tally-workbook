@@ -143,33 +143,33 @@ const path = require('path');
   // 2 listen to the opening part
   await page.getByRole('button', { name: 'Listen to the opening part' }).click(); await page.waitForTimeout(200);
   say('2 said', await page.evaluate(() => window.__said));
-  say('2 button now', [await page.locator('.khead .listen').innerText(), await page.locator('.khead .listen').getAttribute('aria-label')]);
+  say('2 button now', [await page.locator('.khead .listen:not(.listen--stop)').innerText(), await page.locator('.khead .listen:not(.listen--stop)').getAttribute('aria-label')]);
   // a second Listen stops the first
   await page.getByRole('button', { name: /^Listen to Step 1/ }).click(); await page.waitForTimeout(200);
-  say('2b step 1 said, head button back', [await page.evaluate(() => window.__said.slice(1).map(u => u.text).join(' | ')), await page.locator('.khead .listen').innerText(), await page.locator('.phase .listen').first().innerText()]);
+  say('2b step 1 said, head button back', [await page.evaluate(() => window.__said.slice(1).map(u => u.text).join(' | ')), await page.locator('.khead .listen:not(.listen--stop)').innerText(), await page.locator('.phase .listen:not(.listen--stop)').first().innerText()]);
   await page.evaluate(() => window.__finish()); await page.waitForTimeout(100);
-  say('2c after it finished', await page.locator('.phase .listen').first().innerText());
+  say('2c after it finished', await page.locator('.phase .listen:not(.listen--stop)').first().innerText());
   // Stop
-  await page.locator('.phase .listen').nth(1).click(); await page.locator('.phase .listen').nth(1).click();
-  say('2d stopped: button, cancels', [await page.locator('.phase .listen').nth(1).innerText(), await page.evaluate(() => window.__cancels)]);
-  // the screen locks: reading stops, the button goes back
-  await page.locator('.phase .listen').nth(1).click();
+  await page.locator('.phase .listen:not(.listen--stop)').nth(1).click(); await page.locator('.phase .listen--stop').click();
+  say('2d stopped: button, cancels', [await page.locator('.phase .listen:not(.listen--stop)').nth(1).innerText(), await page.evaluate(() => window.__cancels)]);
+  // the screen locks: reading pauses (Step 6c Pause)
+  await page.locator('.phase .listen:not(.listen--stop)').nth(1).click();
   await page.evaluate(() => { Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' }); document.dispatchEvent(new Event('visibilitychange')); }); await page.waitForTimeout(150);
-  say('2f hidden: button', await page.locator('.phase .listen').nth(1).innerText());
+  say('2f hidden: button', await page.locator('.phase .listen:not(.listen--stop)').nth(1).innerText());
   await page.evaluate(() => { Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'visible' }); });
   // leaving the kit stops reading
-  await page.locator('.phase .listen').nth(1).click(); const before = await page.evaluate(() => window.__cancels);
+  await page.locator('.phase .listen:not(.listen--stop)').nth(1).click(); const before = await page.evaluate(() => window.__cancels);
   await page.getByRole('button', { name: 'Back' }).click(); await page.waitForSelector('.tabs');
   say('2e back stops it', (await page.evaluate(() => window.__cancels)) > before);
 
   // 3 German
   await page.locator('.strip__lang', { hasText: 'DE' }).click();
   await page.locator('.kit__open').first().click(); await page.waitForSelector('.phase');
-  say('3 German buttons', [await page.locator('.listen').first().innerText(), await page.locator('.listen').first().getAttribute('aria-label'), await page.locator('.phase .listen').first().getAttribute('aria-label'), await page.locator('.kpic__credit').first().innerText()]);
+  say('3 German buttons', [await page.locator('.listen:not(.listen--stop)').first().innerText(), await page.locator('.listen:not(.listen--stop)').first().getAttribute('aria-label'), await page.locator('.phase .listen:not(.listen--stop)').first().getAttribute('aria-label'), await page.locator('.kpic__credit').first().innerText()]);
   await page.evaluate(() => { window.__said = [] });
-  await page.locator('.phase .listen').first().click(); await page.waitForTimeout(100);
+  await page.locator('.phase .listen:not(.listen--stop)').first().click(); await page.waitForTimeout(100);
   say('3 German app, English kit: read in English', await page.evaluate(() => window.__said.map(u => u.lang + ' ' + u.text.slice(0, 40))));
-  await page.locator('.phase .listen').first().click();
+  await page.locator('.phase .listen:not(.listen--stop)').first().click();
   await page.setViewportSize({ width: 320, height: 640 }); await overflow('kit de 320'); await shot('l3-de-320', true);
   console.log('PROBLEMS: ' + JSON.stringify(problems));
   await browser.close();

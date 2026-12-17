@@ -550,3 +550,10 @@ a { color: var(--deep); }
 .sharefile { margin: 0 0 10px; font-size: 0.86rem; color: var(--cream); overflow-wrap: anywhere; }
 .sharefile b { font-family: var(--mono, ui-monospace, Menlo, monospace); font-weight: 500; }
 .sharecopy { display: block; margin: 12px auto 0; min-height: 44px; padding: 0 12px; border: 0; background: transparent; color: var(--cream); font: inherit; font-size: 0.92rem; text-decoration: underline; }
+
+/* From another AI (Step 6b, Screen 5) */
+.levels { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 10px 0 0; }
+.levels__btn { min-height: 44px; padding: 6px 2px; font-size: 0.84rem; overflow-wrap: anywhere; }
+.levels__hint { margin: 8px 0 0; font-size: 0.84rem; color: var(--navy); }
+.way__wide { width: 100%; margin: 10px 0 0; }
+.note--green { background: var(--green); color: var(--cream); }

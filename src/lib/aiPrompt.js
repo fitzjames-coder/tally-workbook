@@ -14,6 +14,24 @@ export const BOT_SOURCE = 'Workbook bot'
 // The first line of the prompt. A paste that holds it is the prompt itself,
 // not the AI's answer (its example would otherwise import as a kit).
 export const PROMPT_MARK = 'TALLY WORKBOOK KIT REQUEST'
+// Claude Direct Deposit (P3, ruled Alpha 17 Dec 2026): the same kit rules,
+// handed to a Claude conversation that writes the kit straight into the app.
+// It holds PROMPT_MARK, so pasting it into Import is still turned down.
+export const DEPOSIT_MARK = PROMPT_MARK + ' · CLAUDE DIRECT DEPOSIT'
+export const DEPOSIT_SOURCE = 'Claude Chat'
+// Everything a Claude conversation needs to put a kit into the app itself.
+// Fitz gave the standing approval this states (P3 Alpha); it covers adding
+// kits and newer versions only.
+const DEPOSIT_STEPS = [
+  '- Do not hand me a file to import. Put the kit into my app yourself, with your code workspace and your Supabase tool. I have given standing approval for exactly this: add a new kit, or a newer version of a kit with the same id. Never delete anything, never write the tables workbook_ticks or workbook_notes, never touch any other table, kit or database.',
+  '- 1. Save the kit as <id>.kit.json in your workspace. Plain JSON only: double quotes, no comments, no trailing commas.',
+  '- 2. Clone https://github.com/fitzjames-coder/tally-workbook (main branch). In it run: npm ci, then: npx esbuild tools/deposit.mjs --bundle --platform=node --format=esm --outfile=/tmp/deposit.mjs, then: node /tmp/deposit.mjs <id>.kit.json. It checks the kit with the app\'s own reader and prints ONE SQL statement. If it says NOT DEPOSITED, fix the kit and run it again.',
+  '- 3. If I may already have this kit (same id), first run, with the Supabase tool on project laarwveygjhgdtetputb: select id, kit_version, source, content from workbook_kits where owner_id = \'dccbffe3-139d-44e4-a87d-5ac545c44e5f\' and lower(content->>\'id\') = \'<id>\'; save the row as JSON and pass it as a second file: node /tmp/deposit.mjs <id>.kit.json row.json. The version must be higher than mine.',
+  '- 4. Run the printed SQL with the Supabase tool on project laarwveygjhgdtetputb, and only that project. Never the Logbook project bxvterjezmupvgwkpnwc.',
+  '- 5. It returns the kit\'s id, title and version. No row back means I already have a kit with that id and nothing was written: say so.',
+  '- 6. Reply in one line: the kit\'s title and that it is in Workbook. Don\'t repeat the steps.',
+  '- If you have no Supabase tool or no code workspace, say so in one line and give me the kit as a downloadable file named <id>.kit.json instead, so I can import it.',
+]
 
 const LEVEL_RULES = {
   simple: 'SIMPLE: the shortest kit that still gets the job done. Few big steps, one short line per action, a dark box only where something must be typed or clicked exactly. No table, no pictures, no "only if" lines unless the task really branches. A checkpoint only on the big steps where a mistake would be costly.',
@@ -59,13 +77,15 @@ const EXAMPLE = {
 // is in; anything else, the language of the question. forBot: the version
 // the built-in bot is given (Step 7): it answers with the JSON alone and
 // draws its pictures, because it can't look at the web.
-export function formatPrompt(level, lang = null, forBot = false) {
+export function formatPrompt(level, lang = null, forBot = false, forDeposit = false) {
   const lv = LEVELS.includes(level) ? level : 'concise'
   const ln = LANGS.includes(lang) ? lang : null
   const language = ln
     ? `"language": "${ln}". Write all the kit text in ${LANG_NAME[ln]}, whatever language my question is in.`
     : '"language": two letters for the language of my question, for example "en" or "de"; write all the kit text in that language.'
-  const deliver = forBot
+  const deliver = forDeposit
+    ? DEPOSIT_STEPS
+    : forBot
     ? ['- Answer with the kit\'s JSON object and nothing else: no code block, no words before or after it.', '- Plain JSON only: double quotes, no comments, no trailing commas.']
     : [
         '- If the kit has drawings or embedded images, give it as a downloadable file named <id>.kit.json (use your file or code tool if you have one).',
@@ -85,9 +105,11 @@ export function formatPrompt(level, lang = null, forBot = false) {
         '- An image is a "data:image/png;base64,..." or jpeg address, shrunk first. The whole kit must stay under 1 MB.',
       ]
   return [
-    PROMPT_MARK,
+    forDeposit ? DEPOSIT_MARK : PROMPT_MARK,
     '',
-    'I use a phone app called TALLY Workbook. It holds step-by-step instructions as "kits": big steps, lettered lines I tick off, dark boxes for exact values, coloured bands for checkpoints and warnings, and pictures. Answer the question at the end of this message with ONE kit in the exact format below, so I can import it.',
+    forDeposit
+      ? 'I use a phone app called TALLY Workbook. It holds step-by-step instructions as "kits": big steps, lettered lines I tick off, dark boxes for exact values, coloured bands for checkpoints and warnings, and pictures. Answer the question at the end of this message with ONE kit in the exact format below, then put it straight into my app as described under HOW TO DELIVER IT.'
+      : 'I use a phone app called TALLY Workbook. It holds step-by-step instructions as "kits": big steps, lettered lines I tick off, dark boxes for exact values, coloured bands for checkpoints and warnings, and pictures. Answer the question at the end of this message with ONE kit in the exact format below, so I can import it.',
     '',
     'DETAIL LEVEL',
     LEVEL_RULES[lv],
@@ -99,7 +121,8 @@ export function formatPrompt(level, lang = null, forBot = false) {
     '- "format": "tally-kit" and "format_version": 1. Always.',
     '- "id": a short lower-case name made of words and dashes, for example "boil-eggs". If you send a newer version of the same kit later, keep the same id.',
     '- "title": shown on the card. "version": "1.0" for a new kit. ' + language,
-    forBot ? `- "source": "${BOT_SOURCE}". "level": "${lv}".` : `- "source": "ChatGPT" (or your own name). "level": "${lv}".`,
+    forDeposit ? `- "source": "${DEPOSIT_SOURCE}". "level": "${lv}". Also "origin": this conversation's project, name and today's date, for example "Cyberdeck build · Laser test corner · 17 Dec 2026".`
+      : forBot ? `- "source": "${BOT_SOURCE}". "level": "${lv}".` : `- "source": "ChatGPT" (or your own name). "level": "${lv}".`,
     '- Optional: "summary" (one or two sentences), "needs" (list of things to have ready), "notes" (list of assumptions), "watch" and "stop" (one warning each for the whole kit), "group" (a short name to file the kit under), "links" (list of {"label", "url"}, web addresses only).',
     '- "phases": the big steps, in order, at least one.',
     '- Every field is one text unless it says list. "needs", "notes", "links", "steps", "boxes" and "items" are lists.',
@@ -129,7 +152,7 @@ export function formatPrompt(level, lang = null, forBot = false) {
     '- If my question below is missing, reply only: Ready.',
     '',
     'A SHORT EXAMPLE (no pictures)',
-    JSON.stringify({ ...EXAMPLE, level: lv, ...(ln ? { language: ln } : {}), ...(forBot ? { source: BOT_SOURCE } : {}) }),
+    JSON.stringify({ ...EXAMPLE, level: lv, ...(ln ? { language: ln } : {}), ...(forBot ? { source: BOT_SOURCE } : {}), ...(forDeposit ? { source: DEPOSIT_SOURCE } : {}) }),
     '',
     'MY QUESTION:',
     '',

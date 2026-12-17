@@ -42,3 +42,7 @@ Every walk ends with a line `PROBLEMS: []` when nothing went wrong.
 
 Needs Playwright and a Chrome; the scripts were written in Claude's own
 workspace, where Chrome sits at /usr/bin/google-chrome.
+
+## Direct deposit (P3, ruled Alpha 17 Dec 2026)
+
+`tools/deposit.mjs` turns a kit file into one SQL statement that Claude Chat runs with its Supabase tool on the shared database. It uses the app's own kit reader and version merge, so the stored kit is what Import would store. It only adds a new kit, or moves a kit with the same kit code to a newer version (pass the current row as the second file). It never deletes and never touches ticks or notes. Usage is at the top of the file. Never built into the app.

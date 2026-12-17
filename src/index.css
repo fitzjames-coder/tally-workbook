@@ -398,6 +398,14 @@ a { color: var(--deep); }
 
 /* New kit */
 .way { margin: 0 0 12px; }
+/* Each way in has its own colour on New kit, so the cards read as separate
+   sections: a light tint and a thicker left edge, text stays navy.
+   Import: TALLY deep blue. Ask the bot: TALLY ART periwinkle.
+   From another AI: ChatGPT green #10A37F. Claude Direct Deposit: Claude's clay #D97757. */
+.way--import { background: #E6EFF5; border-color: #005281; border-left: 7px solid #005281; }
+.way--bot { background: #EEF1F7; border-color: #8FA0C4; border-left: 7px solid #8FA0C4; }
+.way--ai { background: #E7F5F0; border-color: #10A37F; border-left: 7px solid #10A37F; }
+.way--deposit { background: #FBEEE9; border-color: #D97757; border-left: 7px solid #D97757; }
 .way__row { display: flex; gap: 8px; margin: 10px 0 0; }
 .way__file { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
 .way__type { display: grid; gap: 8px; margin: 12px 0 0; }

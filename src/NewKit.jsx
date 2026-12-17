@@ -5,9 +5,11 @@ import { useKits } from './KitsContext'
 import { MAX_KIT_CHARS, readKit, rowFromKit } from './lib/kitFormat'
 import { sameGroupAs } from './lib/kits'
 import { compareVersions, updateKit as mergeVersion } from './lib/kitUpdate'
+import { LEVELS, formatPrompt } from './lib/aiPrompt'
+import { copyText } from './lib/copy'
 import { SAMPLE_KIT, SAMPLE_SOURCE } from './lib/sampleKit'
 import LangStrip from './components/LangStrip'
-import { IconBack, IconFile, IconImport, IconPaste } from './components/Icons'
+import { IconBack, IconCopy, IconFile, IconImport, IconPaste } from './components/Icons'
 
 // New kit: Import by paste or by file, and the built-in sample.
 // "From another AI" and "Ask the bot" join this screen in later steps.
@@ -223,6 +225,8 @@ export default function NewKit({ onBack, onAbout, onDone }) {
           )}
         </section>
 
+        <OtherAi />
+
         {!haveSample && (
           <section className="card way" aria-labelledby="sample-title">
             <h2 className="card__title" id="sample-title">{t('sampleTitle')}</h2>
@@ -234,5 +238,43 @@ export default function NewKit({ onBack, onAbout, onDone }) {
         )}
       </main>
     </div>
+  )
+}
+
+// From another AI (Step 6b, brief L8 and L9, Screen 5): pick a level, copy
+// the format prompt, paste it into ChatGPT with your question, and import
+// what comes back above. The level you pick is kept on this phone.
+const LEVEL_KEY = 'workbook-ai-level'
+const LEVEL_LABEL = { simple: 'levelSimple', concise: 'levelConcise', detailed: 'levelDetailed' }
+function savedLevel() {
+  try { const v = localStorage.getItem(LEVEL_KEY); return LEVELS.includes(v) ? v : 'concise' } catch { return 'concise' }
+}
+function OtherAi() {
+  const { t } = useLang()
+  const [level, setLevel] = useState(savedLevel)
+  const [state, setState] = useState('idle') // idle | done | failed
+  function pick(v) {
+    setLevel(v)
+    setState('idle')
+    try { localStorage.setItem(LEVEL_KEY, v) } catch { /* kept for this visit only */ }
+  }
+  async function onCopy() {
+    setState((await copyText(formatPrompt(level))) ? 'done' : 'failed')
+  }
+  return (
+    <section className="card way" aria-labelledby="ai-title">
+      <h2 className="card__title" id="ai-title"><IconCopy size={18} /> {t('aiTitle')}</h2>
+      <p className="card__meta">{t('aiBody')}</p>
+      <div className="levels" role="radiogroup" aria-label={t('aiLevel')}>
+        {LEVELS.map(v => (
+          <button key={v} type="button" role="radio" aria-checked={level === v}
+            className={'btn levels__btn' + (level === v ? ' btn--navy' : ' btn--line')} onClick={() => pick(v)}>{t(LEVEL_LABEL[v])}</button>
+        ))}
+      </div>
+      <p className="levels__hint">{t('aiHint_' + level)}</p>
+      <button type="button" className="btn btn--line way__wide" onClick={onCopy}>{t('aiCopy')}</button>
+      {state === 'done' && <p className="note note--green" role="status">{t('aiCopied')}</p>}
+      {state === 'failed' && <p className="note note--red" role="alert">{t('aiCopyFailed')}</p>}
+    </section>
   )
 }

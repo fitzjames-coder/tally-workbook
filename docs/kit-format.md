@@ -10,6 +10,11 @@ kit is in `docs/examples/test-corner-fusion-xtool-m2.kit.json`.
 The file is JSON. Text before or after the kit, and a code fence around it,
 are ignored on import.
 
+The prompt that asks another AI for a kit (New kit, "From another AI", Step 6b)
+is `src/lib/aiPrompt.js`. It describes this format in plain words, at one of
+three detail levels, and ends with "MY QUESTION:" for you to type under.
+When this format changes, change that prompt with it.
+
 ## The kit
 
 | Field | Needed | What it is |

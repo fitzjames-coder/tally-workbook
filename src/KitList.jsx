@@ -6,8 +6,12 @@ import { LISTS, groupName, progressOf, sameGroupAs } from './lib/kits'
 import { SAMPLE_SOURCE } from './lib/sampleKit'
 import { IconArchive, IconEdit, IconFolder, IconPin, IconPlus, IconRestore, IconSort, IconTrash } from './components/Icons'
 import { rememberedGroups } from './lib/groupMemory'
+import { isRoadmap, roadmapProgress } from './lib/roadmapFormat'
 
-const TAB_LABEL = { active: 'tabActive', pinned: 'tabPinned', archived: 'tabArchived' }
+const TAB_LABEL = { active: 'tabActive', pinned: 'tabPinned', archived: 'tabArchived', roadmap: 'tabRoadmap' }
+// The Roadmap tab (Step 9) sits after the three kit lists. Roadmaps never
+// show among the kits, and kits never show under Roadmap.
+const TABS = [...LISTS, 'roadmap']
 
 // The order of the cards. One button steps through the three, and the
 // phone remembers the choice. Sorting never hides a kit.
@@ -30,6 +34,28 @@ function shareDone(kit) {
 
 function sameDay(a, b) {
   return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate()
+}
+
+function RoadmapCard({ kit, busy, onOpen, onMove, onAskDelete }) {
+  const { t } = useLang()
+  const p = roadmapProgress(kit)
+  const meta = [t('roadWord'), 'v' + kit.kit_version, p.finished ? t('roadComplete') : kit.source ? t('fromSource', { source: kit.source }) : null].filter(Boolean).join(' · ')
+  return (
+    <article className={'road' + (p.finished ? ' road--done' : '') + (kit.list === 'archived' ? ' road--archived' : '')}>
+      <button type="button" className="road__open" onClick={() => onOpen(kit)}>
+        <span className="road__meta">{meta}</span>
+        <span className="road__title">{kit.title}</span>
+        <span className="road__pg" aria-hidden="true"><b style={{ width: Math.round(p.share * 100) + '%' }} /></span>
+        <span className="road__count">{p.finished ? t('roadAllDone', { b: p.features }) : t('roadFeatureOf', { n: p.current || p.features, m: p.features })} · {t('roadBuildsDone', { n: p.buildsDone, m: p.builds })}</span>
+      </button>
+      <div className="road__acts">
+        {kit.list !== 'archived'
+          ? <button type="button" className="ract" disabled={busy} onClick={() => onMove(kit, 'archived')}><IconArchive size={16} /> {t('archive')}</button>
+          : <button type="button" className="ract" disabled={busy} onClick={() => onMove(kit, 'active')}><IconRestore size={16} /> {t('restore')}</button>}
+        <button type="button" className="ract ract--del" disabled={busy} onClick={() => onAskDelete(kit)}><IconTrash size={16} /> {t('del')}</button>
+      </div>
+    </article>
+  )
 }
 
 function KitCard({ kit, busy, onOpen, onMove, onGroup, onAskDelete }) {
@@ -241,7 +267,13 @@ const NEW = '\u0000new' // cannot be a group name: names are cleaned text
 
 export default function KitList({ tab, onTab, onOpen }) {
   const { t } = useLang()
-  const { kits, state, saved, busyId, notice, waiting, groupsNo, load, move, regroup, renameGroup, remove } = useKits()
+  const { kits: everything, state, saved, busyId, notice, waiting, groupsNo, load, move, regroup, renameGroup, remove } = useKits()
+  // Kits and roadmaps share one table; each list shows only its own kind.
+  const kits = useMemo(() => everything.filter(k => !isRoadmap(k)), [everything])
+  const roadmaps = useMemo(() => {
+    const all = everything.filter(isRoadmap)
+    return [...all.filter(k => k.list !== 'archived'), ...all.filter(k => k.list === 'archived')]
+  }, [everything])
   const [askDelete, setAskDelete] = useState(null)
   const [grouping, setGrouping] = useState(null) // the kit whose group is being chosen
   const closeGroup = useCallback(() => setGrouping(null), [])
@@ -262,7 +294,7 @@ export default function KitList({ tab, onTab, onOpen }) {
     remove(kit)
   }
 
-  const count = (list) => kits.filter(k => k.list === list).length
+  const count = (list) => list === 'roadmap' ? roadmaps.filter(k => k.list !== 'archived').length : kits.filter(k => k.list === list).length
   // The list arrives newest change first. The other two orders go by how
   // much is done; kits that are equally far keep their newest-first order.
   const shown = useMemo(() => {
@@ -320,15 +352,28 @@ export default function KitList({ tab, onTab, onOpen }) {
       {saved && state === 'ready' && <p className="note" role="status">{waiting ? t('offlineSavedWaiting', { n: waiting }) : t('offlineSaved')} <button type="button" className="note__btn" onClick={() => load()}>{t('retry')}</button></p>}
       {notice && <p className="note note--red" role="alert">{t(notice)}</p>}
 
-      <div className="tabs">
-        {LISTS.map(list => (
+      <div className="tabs tabs--four">
+        {TABS.map(list => (
           <button key={list} type="button" aria-pressed={tab === list}
-            className={'tab' + (tab === list ? ' is-on' : '')} onClick={() => onTab(list)}>
+            className={'tab' + (list === 'roadmap' ? ' tab--road' : '') + (tab === list ? ' is-on' : '')} onClick={() => onTab(list)}>
             {t(TAB_LABEL[list])} {count(list)}
           </button>
         ))}
       </div>
 
+      {tab === 'roadmap' && state === 'loading' && <p className="hint">{t('loading')}</p>}
+      {tab === 'roadmap' && state === 'error' && <div className="card"><p className="card__meta" role="alert">{t('errLoad')}</p><button type="button" className="btn btn--line" style={{ marginTop: 10 }} onClick={() => load()}>{t('retry')}</button></div>}
+      {tab === 'roadmap' && state === 'ready' && (
+        roadmaps.length === 0
+          ? <div className="card"><p className="card__title">{t('roadEmptyTitle')}</p><p className="card__meta">{t('roadEmptyBody')}</p></div>
+          : roadmaps.map((k, i) => (
+            <div key={k.id}>
+              {k.list === 'archived' && (i === 0 || roadmaps[i - 1].list !== 'archived') && <h2 className="ghead"><span>{t('roadArchived')}</span><i aria-hidden="true" /></h2>}
+              <RoadmapCard kit={k} busy={locked} onOpen={onOpen} onMove={move} onAskDelete={setAskDelete} />
+            </div>
+          ))
+      )}
+      {tab !== 'roadmap' && <>
       {state === 'ready' && kits.length > 0 && (
         <div className="sortrow">
           <button type="button" className="sort" onClick={nextSort} aria-label={t('sortAria', { how: t(SORT_LABEL[sort]) })}>
@@ -361,6 +406,7 @@ export default function KitList({ tab, onTab, onOpen }) {
           ))}
         </section>
       ))}
+      </>}
 
       {grouping && (
         <GroupSheet kit={kits.find(k => k.id === grouping.id) || grouping} names={names} counts={counts} locked={locked} notice={notice} onClose={closeGroup}
@@ -372,8 +418,8 @@ export default function KitList({ tab, onTab, onOpen }) {
       {askDelete && (
         <div className="sheet-back" onClick={(e) => { if (e.target === e.currentTarget) setAskDelete(null) }}>
           <div className="sheet" role="dialog" aria-modal="true" aria-labelledby="delete-title">
-            <p className="sheet__title" id="delete-title">{t('deleteTitle')}</p>
-            <p className="sheet__body">{t('deleteBody')}</p>
+            <p className="sheet__title" id="delete-title">{isRoadmap(askDelete) ? t('roadDeleteTitle') : t('deleteTitle')}</p>
+            <p className="sheet__body">{isRoadmap(askDelete) ? t('roadDeleteBody') : t('deleteBody')}</p>
             <div className="sheet__row">
               <button type="button" className="btn btn--cream" autoFocus onClick={() => setAskDelete(null)}>{t('cancel')}</button>
               <button type="button" className="btn btn--red" onClick={confirmDelete}>{t('del')}</button>

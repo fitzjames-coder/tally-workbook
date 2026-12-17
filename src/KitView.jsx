@@ -23,7 +23,7 @@ const LEVEL_LABEL = { simple: 'levelSimple', concise: 'levelConcise', detailed: 
 const isWebLink = (url) => /^https?:\/\//i.test(url || '')
 
 // slot: this big step's place on the screen. label: what the box is called.
-function PhaseNotes({ kit, phase, slot, label, off }) {
+export function PhaseNotes({ kit, phase, slot, label, off }) {
   const { t } = useLang()
   const { noteSaved, lostConnection, flag, hasKit, recount, syncNo } = useKits()
   // Looked up as the kit's own entry only, whatever the big step is called.

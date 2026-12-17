@@ -8,6 +8,8 @@ import About from './About'
 import KitList from './KitList'
 import KitView from './KitView'
 import NewKit from './NewKit'
+import RoadmapView from './RoadmapView'
+import { isRoadmap } from './lib/roadmapFormat'
 
 export default function App() {
   const { t } = useLang()
@@ -21,10 +23,10 @@ export default function App() {
   const [showNew, setShowNew] = useState(false) // the New kit screen
   const leaveNew = useCallback(() => { clearNotice(); setShowNew(false); window.scrollTo(0, 0) }, [clearNotice])
   // An updated kit opens straight away, so its changes are seen (4e).
-  const doneNew = useCallback((updatedId) => {
+  const doneNew = useCallback((updatedId, kind) => {
     setShowNew(false)
     if (typeof updatedId === 'string') { setFresh(true); setOpenId(updatedId) }
-    else { setTab('active'); window.scrollTo(0, 0) }
+    else { setTab(kind === 'roadmap' ? 'roadmap' : 'active'); window.scrollTo(0, 0) }
   }, [])
 
   // Escape closes the lock check, the same as Cancel.
@@ -48,13 +50,17 @@ export default function App() {
       <>
         {about && <About onBack={() => setAbout(false)} />}
         <div hidden={about}>
-          <NewKit onAbout={() => setAbout(true)} onBack={leaveNew} onDone={doneNew} />
+          <NewKit roadmap={tab === 'roadmap'} onAbout={() => setAbout(true)} onBack={leaveNew} onDone={doneNew} />
         </div>
       </>
     )
   }
 
   if (about) return <About onBack={() => setAbout(false)} />
+
+  if (kit && isRoadmap(kit)) {
+    return <RoadmapView key={kit.id} kit={kit} onAbout={() => setAbout(true)} onBack={() => { clearNotice(); setFresh(false); setOpenId(null); window.scrollTo(0, 0) }} />
+  }
 
   if (kit) {
     return <KitView key={kit.id} kit={kit} fromUpdate={fresh} onAbout={() => setAbout(true)} onBack={() => { clearNotice(); setFresh(false); setOpenId(null); window.scrollTo(0, 0) }} />
@@ -66,7 +72,7 @@ export default function App() {
       <header className="bar">
         <h1 className="bar__title">TALLY Workbook</h1>
         <button type="button" className="bar__icon" onClick={() => setAskLock(true)} aria-label={t('lock')}><IconLock size={20} /></button>
-        <button type="button" className="bar__new" onClick={() => { clearNotice(); setShowNew(true); window.scrollTo(0, 0) }}><IconPlus size={16} /> {t('newKit')}</button>
+        <button type="button" className="bar__new" onClick={() => { clearNotice(); setShowNew(true); window.scrollTo(0, 0) }}><IconPlus size={16} /> {tab === 'roadmap' ? t('newRoadmap') : t('newKit')}</button>
       </header>
       <main className="body">
         <KitList tab={tab} onTab={setTab} onOpen={(k) => { clearNotice(); setFresh(false); setOpenId(k.id) }} />

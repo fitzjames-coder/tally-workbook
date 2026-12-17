@@ -583,3 +583,49 @@ a { color: var(--deep); }
 .botanswer__q { margin: 0 0 6px; font-size: 0.84rem; font-weight: 700; color: var(--navy); overflow-wrap: anywhere; }
 .botanswer__a { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.5; }
 .levels__label { margin: 12px 0 0; font-size: 0.84rem; font-weight: 700; color: var(--navy); }
+
+/* ---- Roadmap (Step 9): a darker, flight-plan look, kept apart from kits ---- */
+/* The four list tabs share one row at phone width, never wrapping. */
+.tabs--four { display: grid; grid-template-columns: 1fr 1fr 1fr 1.15fr; gap: 6px; flex-wrap: nowrap; }
+.tabs--four .tab { min-width: 0; padding-left: 4px; padding-right: 4px; font-size: clamp(0.66rem, 3.1vw, 0.8rem); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: center; justify-content: center; }
+.tab--road { background: var(--dark); color: var(--amber); border-color: var(--dark); text-transform: uppercase; letter-spacing: 0.04em; font-weight: 600; }
+.tab--road.is-on { background: var(--dark); color: var(--amber); box-shadow: 0 0 0 2px var(--amber) inset; }
+.mono, .road__meta, .road__count, .rfeat__no, .rfeat__count, .rbuild__key, .rhead__meta, .road__ver { font-family: ui-monospace, 'SF Mono', Menlo, monospace; }
+.road { background: var(--dark); color: var(--cream); border-radius: 10px; margin: 0 0 10px; border-top: 2px solid var(--amber); overflow: hidden; }
+.road--done { border-top-color: var(--green); }
+.road--archived { opacity: 0.82; }
+.road__open { display: block; width: 100%; text-align: left; background: none; border: 0; color: inherit; padding: 12px 14px 4px; font: inherit; cursor: pointer; }
+.road__meta { display: block; font-size: 0.68rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--peri); }
+.road__title { display: block; font-size: 1.05rem; font-weight: 500; margin: 2px 0 8px; }
+.road__pg { display: block; background: var(--navy); height: 3px; border-radius: 2px; }
+.road__pg b { display: block; height: 3px; background: var(--amber); border-radius: 2px; }
+.road--done .road__pg b { background: var(--green); }
+.road__count { display: block; font-size: 0.74rem; color: var(--peri); margin-top: 6px; text-transform: uppercase; }
+.road__acts { display: flex; justify-content: space-between; gap: 6px; margin: 8px 14px 0; padding: 8px 0 10px; border-top: 1px solid var(--navy); }
+.ract { background: none; border: 0; color: var(--cream); font: inherit; font-size: 0.82rem; display: inline-flex; gap: 6px; align-items: center; padding: 4px 0; cursor: pointer; }
+.ract--del { color: var(--amber); }
+.ract:disabled { opacity: 0.5; }
+.bar--road { background: var(--dark); border-bottom: 2px solid var(--amber); }
+.road__ver { color: var(--amber); font-size: 0.8rem; }
+.body--road { padding-top: 0; }
+.rhead { background: var(--dark); color: var(--cream); margin: 0 -14px 12px; padding: 4px 14px 14px; }
+.rhead__goal { margin: 0 0 6px; font-size: 0.92rem; }
+.rhead__meta { margin: 0 0 4px; font-size: 0.7rem; color: var(--peri); text-transform: uppercase; letter-spacing: 0.06em; }
+.rhead__count { margin: 0; font-size: 0.78rem; color: var(--amber); }
+.rfeat { border-radius: 10px; overflow: hidden; margin: 0 0 12px; border: 1px solid var(--peri); background: var(--paper); }
+.rfeat__bar { display: flex; gap: 10px; align-items: flex-start; padding: 10px 14px; background: var(--navy); color: var(--cream); border-left: 4px solid var(--peri); cursor: pointer; }
+.rfeat.is-done .rfeat__bar { border-left-color: var(--amber); }
+.rfeat__no { color: var(--amber); font-size: 0.85rem; min-width: 22px; padding-top: 1px; }
+.rfeat__text { flex: 1; display: flex; flex-direction: column; gap: 2px; }
+.rfeat__title { font-weight: 500; }
+.rfeat__why { font-size: 0.82rem; color: var(--cream); opacity: 0.85; }
+.rfeat__count { font-size: 0.7rem; color: var(--peri); text-transform: uppercase; }
+.rbox { flex: none; width: 18px; height: 18px; margin: 2px 0 0; accent-color: var(--dark); }
+.rbox--feat { accent-color: var(--amber); }
+.rbuild { display: flex; gap: 10px; align-items: center; padding: 8px 14px 8px 18px; border-bottom: 1px solid #e3e1da; color: var(--dark); cursor: pointer; }
+.rbuild__key { color: var(--navy); font-size: 0.8rem; min-width: 28px; }
+.rbuild__title { flex: 1; }
+.rbuild--opt { color: #6b789a; }
+.rbuild--opt .rbuild__key { color: var(--peri); }
+.rnotes { padding: 6px 14px 12px 18px; }
+.way--roadimport { background: #E8EBF2; border-color: var(--dark); border-left: 7px solid var(--dark); }

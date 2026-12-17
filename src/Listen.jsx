@@ -25,14 +25,19 @@ export default function Listen({ id, words, lang, label }) {
     speak(id, words(), lang, (done) => { if (speaking === done) setSpeaking(null) })
   }
   return (
-    <button type="button" className={'listen' + (on ? ' listen--on' : '')} onClick={onTap} aria-pressed={on}
-      aria-label={on ? t('listenStop') : label}>
+    <button type="button" className={'listen' + (on ? ' listen--on' : '')} onClick={onTap}
+      aria-label={on ? t('listenStopWhat', { what: label }) : label}>
       {on ? <IconStop size={16} /> : <IconSpeaker size={16} />} {on ? t('listenStop') : t('listen')}
     </button>
   )
 }
 
-// Stops reading when the kit closes.
+// Stops reading when the kit closes, and when the screen locks or another
+// app comes up: the phone pauses its voice then, and the button must not stay on Stop.
 export function useStopOnLeave() {
-  useEffect(() => () => stopSpeaking(), [])
+  useEffect(() => {
+    const onHide = () => { if (document.visibilityState === 'hidden') stopSpeaking() }
+    document.addEventListener('visibilitychange', onHide)
+    return () => { document.removeEventListener('visibilitychange', onHide); stopSpeaking() }
+  }, [])
 }

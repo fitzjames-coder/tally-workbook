@@ -111,7 +111,7 @@ const path = require('path');
     window.__said = []; window.__cancels = 0; let queue = [];
     Object.defineProperty(window, 'SpeechSynthesisUtterance', { configurable: true, value: function (text) { this.text = text; this.lang = ''; this.voice = null; } });
     Object.defineProperty(window, 'speechSynthesis', { configurable: true, value: {
-      getVoices: () => [{ lang: 'en-US', name: 'Test EN' }, { lang: 'de-DE', name: 'Test DE' }],
+      getVoices: () => [{ lang: 'en-AU', name: 'Odd EN' }, { lang: 'en_US', name: 'Phone EN', default: true }, { lang: 'de-DE', name: 'Test DE' }],
       speak: (u) => { window.__said.push({ text: u.text, lang: u.lang, voice: u.voice && u.voice.name }); queue.push(u); },
       cancel: () => { window.__cancels++; queue = []; },
     } });
@@ -143,7 +143,7 @@ const path = require('path');
   // 2 listen to the opening part
   await page.getByRole('button', { name: 'Listen to the opening part' }).click(); await page.waitForTimeout(200);
   say('2 said', await page.evaluate(() => window.__said));
-  say('2 button now', [await page.locator('.khead .listen').innerText(), await page.locator('.khead .listen').getAttribute('aria-pressed')]);
+  say('2 button now', [await page.locator('.khead .listen').innerText(), await page.locator('.khead .listen').getAttribute('aria-label')]);
   // a second Listen stops the first
   await page.getByRole('button', { name: /^Listen to Step 1/ }).click(); await page.waitForTimeout(200);
   say('2b step 1 said, head button back', [await page.evaluate(() => window.__said.slice(1).map(u => u.text).join(' | ')), await page.locator('.khead .listen').innerText(), await page.locator('.phase .listen').first().innerText()]);
@@ -152,6 +152,11 @@ const path = require('path');
   // Stop
   await page.locator('.phase .listen').nth(1).click(); await page.locator('.phase .listen').nth(1).click();
   say('2d stopped: button, cancels', [await page.locator('.phase .listen').nth(1).innerText(), await page.evaluate(() => window.__cancels)]);
+  // the screen locks: reading stops, the button goes back
+  await page.locator('.phase .listen').nth(1).click();
+  await page.evaluate(() => { Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' }); document.dispatchEvent(new Event('visibilitychange')); }); await page.waitForTimeout(150);
+  say('2f hidden: button', await page.locator('.phase .listen').nth(1).innerText());
+  await page.evaluate(() => { Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'visible' }); });
   // leaving the kit stops reading
   await page.locator('.phase .listen').nth(1).click(); const before = await page.evaluate(() => window.__cancels);
   await page.getByRole('button', { name: 'Back' }).click(); await page.waitForSelector('.tabs');

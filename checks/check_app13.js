@@ -198,7 +198,7 @@ const path = require('path');
   say('5b after Import again: ticks, notes on server, kits with that title', [ticks.filter(x => x.kit_id === rk().id).map(x => x.step_key), notes.filter(x => x.kit_id === rk().id).map(x => x.body), kits.filter(k => k.title === 'Retry progress').length]);
 
   // 5c a kit whose pictures are missing on this phone (offline copy) can't be shared yet
-  kits.push({ id: 'np', title: 'No pictures here', kit_version: '1.0', source: 'Claude Chat', language: 'en', list: 'active', group_name: null, updated_at: '2026-12-17T00:00:00Z', content: { ...pk, id: 'no-pics', pictures: undefined } });
+  kits.push({ id: 'np', title: 'No pictures here', kit_version: '1.0', source: 'Claude Chat', language: 'en', list: 'active', group_name: null, updated_at: '2026-12-17T00:00:00Z', content: { ...pk, id: 'no-pics', pictures: undefined, pictures_left_out: true } });
   await page.reload({ waitUntil: 'networkidle' }); await page.waitForSelector('.tabs');
   await page.locator('.kit', { hasText: 'No pictures here' }).locator('.kit__open').click(); await page.waitForSelector('.phase');
   await page.getByRole('button', { name: 'Share kit' }).first().click();

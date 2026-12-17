@@ -9,7 +9,7 @@ import { IconAsk, IconBack, IconCopy, IconFolder, IconShare } from './components
 import { AskSheet, ExportSheet, ShareSheet } from './CopySheets'
 import Picture from './Picture'
 import Listen, { useStopOnLeave } from './Listen'
-import { headWords, phaseWords } from './lib/speak'
+import { headWords, phaseWords, plain as plainText } from './lib/speak'
 import { lineTag, linesInOrder, linesOfGonePhase, phasesInOrder } from './lib/kitUpdate'
 
 // One open kit, laid out from the kit format (docs/kit-format.md).
@@ -268,8 +268,8 @@ function Phase({ kit, phase, slot, number, count, off, onAsk }) {
           <Listen id={'phase-' + phase.key} lang={kit.language} label={t('listenTo', { what: label })} words={() => {
             // Read in the kit's own language, labels included.
             const tk = wordsIn(kit.language)
-            const lead2 = optional ? tk('onlyIf', { what: phase.only_if }) : tk('stepOf', { n: number, m: count })
-            return phaseWords(phase, lead2 + (phase.tool ? ' · ' + phase.tool : ''), tk)
+            const lead2 = optional ? tk('onlyIf', { what: plainText(phase.only_if) }) : tk('stepOf', { n: number, m: count })
+            return phaseWords(phase, lead2 + (phase.tool ? ' · ' + plainText(phase.tool) : ''), tk)
           }} />
         </div>
         {(phase.input || phase.output) && (

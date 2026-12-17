@@ -413,7 +413,7 @@ a { color: var(--deep); }
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  min-height: 40px;
+  min-height: 44px;
   margin: 10px 0 2px;
   padding: 2px 12px;
   border-radius: 8px;

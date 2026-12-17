@@ -125,7 +125,7 @@ const path = require('path');
   await bot.locator('textarea').fill('How do I boil eggs');
   await bot.getByRole('radio', { name: 'Detailed' }).click(); await bot.getByRole('radio', { name: 'German' }).click();
   botDelay = 800; await bot.getByRole('button', { name: 'Make kit' }).click(); await page.waitForTimeout(200);
-  say('1 while writing', [await bot.locator('.note').innerText(), await bot.getByRole('button', { name: 'Make kit' }).isDisabled()]);
+  say('1 while writing: note, make, paste, file disabled', [await bot.locator('.note').innerText(), await bot.getByRole('button', { name: 'Make kit' }).isDisabled(), await page.getByRole('button', { name: 'Paste' }).isDisabled(), await page.getByRole('button', { name: 'Choose file' }).isDisabled()]);
   await page.waitForSelector('section[aria-labelledby="bot-title"] .found');
   say('1 asked', botCalls.map(c => [c.auth, c.mode, c.level, c.lang, c.question]));
   say('1 found in bot card', await bot.locator('.found').innerText());
@@ -143,6 +143,16 @@ const path = require('path');
   botMode = 'botNotSetUp'; await bot.getByRole('button', { name: 'Make kit' }).click(); await page.waitForTimeout(300);
   say('2 not set up', await bot.locator('.note--red').innerText());
   botMode = 'ok';
+  // a second kit of the same name is added beside the first, not turned down
+  await bot.getByRole('button', { name: 'Make kit' }).click(); await page.waitForSelector('section[aria-labelledby="bot-title"] .found');
+  say('2 same name again: found label', await bot.locator('.found__label').innerText());
+  await bot.getByRole('button', { name: 'Import kit' }).click(); await page.waitForSelector('.tabs');
+  say('2 kit codes now', kits.map(k => k.content.id));
+  await page.locator('.bar__new').click(); await page.waitForSelector('.way');
+  // an answer that is not a kit
+  await page.route('**/api/bot', r => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ text: 'Sorry, I cannot.' }) }), { times: 1 });
+  await bot.locator('textarea').fill('Odd'); await bot.getByRole('button', { name: 'Make kit' }).click(); await page.waitForTimeout(300);
+  say('2 not a kit', await bot.locator('.note--red').innerText());
 
   // 3 the format prompt in German
   const ai = page.locator('section[aria-labelledby="ai-title"]');
@@ -155,8 +165,11 @@ const path = require('path');
   await page.locator('.kit__open').first().click(); await page.waitForSelector('.phase');
   await page.getByRole('button', { name: 'Ask the bot about step 1' }).click(); await page.waitForSelector('.sheet');
   say('4 sheet', [await page.locator('.sheet__title').innerText(), await page.locator('.sheet__body').first().innerText()]);
+  botDelay = 600;
   await page.locator('#bot-ask').fill('Why boil?'); await page.getByRole('button', { name: 'Ask', exact: true }).click();
-  await page.waitForSelector('.botanswer');
+  await page.waitForTimeout(100); await page.keyboard.press('Escape'); await page.waitForTimeout(100);
+  say('4 Escape while asking keeps the sheet', await page.locator('.sheet').count());
+  await page.waitForSelector('.botanswer'); botDelay = 50;
   const ask = botCalls[botCalls.length - 1];
   say('4 asked: mode, lang, question, context', [ask.mode, ask.lang, ask.question, ask.context]);
   say('4 answer shown', await page.locator('.botanswer').innerText());

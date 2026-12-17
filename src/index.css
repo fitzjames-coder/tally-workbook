@@ -569,8 +569,7 @@ a { color: var(--deep); }
 .kpic--broken .kpic__credit { display: inline; }
 .levels--two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .botask__go { width: 100%; margin: 8px 0 0; }
-.botanswer { margin: 12px 0 0; padding: 10px 12px; border-radius: 10px; background: var(--cream); color: var(--dark); }
+.botanswer { margin: 12px 0 12px; padding: 10px 12px; border-radius: 10px; background: var(--cream); color: var(--dark); }
 .botanswer__q { margin: 0 0 6px; font-size: 0.84rem; font-weight: 700; color: var(--navy); overflow-wrap: anywhere; }
 .botanswer__a { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.5; }
 .levels__label { margin: 12px 0 0; font-size: 0.84rem; font-weight: 700; color: var(--navy); }
-.botanswer { margin-bottom: 12px; }

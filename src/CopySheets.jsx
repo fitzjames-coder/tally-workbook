@@ -25,14 +25,16 @@ function noteGetter(kit) {
   }
 }
 
-function Sheet({ id, title, body, onClose, children }) {
+// hold: the sheet is waiting for an answer, so Escape and a tap beside it
+// don't close it and throw the answer away (Close still does).
+function Sheet({ id, title, body, onClose, hold = false, children }) {
   useEffect(() => {
-    const onKey = (e) => { if (e.key === 'Escape') onClose() }
+    const onKey = (e) => { if (e.key === 'Escape' && !hold) onClose() }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [onClose])
+  }, [onClose, hold])
   return (
-    <div className="sheet-back" onClick={(e) => { if (e.target === e.currentTarget) onClose() }}>
+    <div className="sheet-back" onClick={(e) => { if (e.target === e.currentTarget && !hold) onClose() }}>
       <div className="sheet sheet--tall" role="dialog" aria-modal="true" aria-labelledby={id}>
         <p className="sheet__title" id={id}>{title}</p>
         <p className="sheet__body">{body}</p>
@@ -140,15 +142,19 @@ export function BotSheet({ kit, slot, numbers, count, off, onClose }) {
   const [copy, setCopy] = useState('idle') // idle | done | failed
   const alive = useRef(true)
   useEffect(() => { alive.current = true; return () => { alive.current = false } }, [])
-  const phase = partsOf(kit.content?.phases)[slot]
-  const where = numbers[slot] === null ? t('onlyIf', { what: phase?.only_if ?? '' }) : t('stepOf', { n: numbers[slot], m: count })
+  // The big step this sheet was opened on, by its key, so a kit update
+  // meanwhile can't move a kept answer to another step.
+  const [phaseKey] = useState(() => partsOf(kit.content?.phases)[slot]?.key)
+  const phase = partsOf(kit.content?.phases).find(p => p.key === phaseKey)
+  const at = partsOf(kit.content?.phases).findIndex(p => p.key === phaseKey)
+  const where = at < 0 ? '' : numbers[at] === null ? t('onlyIf', { what: phase.only_if }) : t('stepOf', { n: numbers[at], m: count })
   async function onAsk() {
     const q = question.trim()
-    if (!q || state === 'asking') return
+    if (!q || state === 'asking' || at < 0) return
     setState('asking')
     setError(null)
     setCopy('idle')
-    const reply = await askBot({ mode: 'ask', lang, question: q, context: botContext(kit, slot, numbers, count, t, noteGetter(kit)) })
+    const reply = await askBot({ mode: 'ask', lang, question: q, context: botContext(kit, at, numbers, count, t, noteGetter(kit)) })
     if (!alive.current) return
     if (reply.ok) { setAnswer({ question: q, text: reply.text }); setState('answered') }
     else { setError(reply.error); setState('failed') }
@@ -161,7 +167,7 @@ export function BotSheet({ kit, slot, numbers, count, off, onClose }) {
   }
   async function onCopy() { setCopy((await copyText(answer.text)) ? 'done' : 'failed') }
   return (
-    <Sheet id="bot-title" title={t('botAskTitle')} body={t('botAskBody', { where })} onClose={onClose}>
+    <Sheet id="bot-title" title={t('botAskTitle')} body={where + '. ' + t('botAskBody')} onClose={onClose} hold={state === 'asking'}>
       <label className="notes__label" htmlFor="bot-ask">{t('askLabel')}</label>
       <textarea id="bot-ask" className="notes__box ask__box" rows={3} value={question} maxLength={2000}
         placeholder={t('botAskPlaceholder')} readOnly={state === 'asking'} onChange={(e) => { setQuestion(e.target.value); if (state === 'kept') setState('answered') }} />
@@ -169,7 +175,7 @@ export function BotSheet({ kit, slot, numbers, count, off, onClose }) {
       {state === 'asking' && <p className="sheet__body" role="status">{t('botThinking')}</p>}
       {error && <p className="band band--red copied" role="alert">{t(error)}</p>}
       {answer && (
-        <div className="botanswer">
+        <div className="botanswer" role="status">
           <p className="botanswer__q">{answer.question}</p>
           <p className="botanswer__a"><Rich text={answer.text} /></p>
         </div>

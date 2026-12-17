@@ -17,7 +17,7 @@ const OWNERS = new Set(['dccbffe3-139d-44e4-a87d-5ac545c44e5f'])
 const MODEL = 'claude-haiku-5-5'
 // The most a kit may come back as, by level, in tokens. A Detailed kit with
 // drawings fits; the cost stays below about a cent.
-const KIT_TOKENS = { simple: 4000, concise: 8000, detailed: 14000 }
+const KIT_TOKENS = { simple: 6000, concise: 12000, detailed: 24000 }
 const ASK_TOKENS = 1200
 const MAX_QUESTION = 2000   // characters
 const MAX_CONTEXT = 40000   // characters of the big step sent along with a question
@@ -26,7 +26,7 @@ async function ownerOf(req) {
   const auth = req.headers?.authorization || ''
   if (!/^Bearer \S+$/.test(auth)) return null
   try {
-    const r = await fetch(SUPABASE_URL + '/auth/v1/user', { headers: { apikey: SUPABASE_KEY, Authorization: auth } })
+    const r = await fetch(SUPABASE_URL + '/auth/v1/user', { headers: { apikey: SUPABASE_KEY, Authorization: auth }, signal: AbortSignal.timeout(10000) })
     if (!r.ok) return null
     const user = await r.json()
     return OWNERS.has(user?.id) ? user.id : null
@@ -56,6 +56,7 @@ async function claude(system, user, maxTokens) {
       'anthropic-version': '2023-06-01',
     },
     body: JSON.stringify({ model: MODEL, max_tokens: maxTokens, system, messages: [{ role: 'user', content: user }] }),
+    signal: AbortSignal.timeout(280000), // inside the route's 300 s
   })
   if (!r.ok) {
     const busy = r.status === 429 || r.status === 529 || r.status >= 500
@@ -78,7 +79,8 @@ export default async function handler(req, res) {
   if (req.method !== 'POST') { res.status(405).json({ error: 'botFailed' }); return }
   if (!(await ownerOf(req))) { res.status(401).json({ error: 'botSignIn' }); return }
   if (!process.env.ANTHROPIC_API_KEY) { res.status(503).json({ error: 'botNotSetUp' }); return }
-  const b = req.body && typeof req.body === 'object' ? req.body : {}
+  let b = {}
+  try { b = req.body && typeof req.body === 'object' ? req.body : {} } catch { b = {} } // a body that isn't JSON
   const question = str(b.question).trim()
   const lang = LANGS.includes(b.lang) ? b.lang : 'en'
   if (!question) { res.status(400).json({ error: 'botNoQuestion' }); return }

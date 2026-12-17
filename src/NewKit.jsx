@@ -95,7 +95,14 @@ export default function NewKit({ onBack, onAbout, onDone }) {
     updating.current = null
     carry.current = null
     const result = readKit(raw)
-    if (result.ok && from === 'bot') result.kit.source = BOT_SOURCE // the bot signs its own kits
+    if (from === 'bot' && !result.ok) { setFound(null); setProblem({ error: 'botBadKit' }); return }
+    if (result.ok && from === 'bot') {
+      result.kit.source = BOT_SOURCE // the bot signs its own kits
+      // A bot kit is always new: when you already have a kit of that name,
+      // it gets the next free one, so it is added beside it, never turned down.
+      const base = result.kit.id
+      for (let n = 2; twinOf(result.kit); n++) result.kit.id = (base.slice(0, 60) + '-' + n)
+    }
     if (!result.ok) {
       setFound(null)
       setProblem(result)
@@ -199,7 +206,7 @@ export default function NewKit({ onBack, onAbout, onDone }) {
               {found.progress && <p className="found__facts">{found.update ? t('progressNotOnUpdate') : t('progressFacts', { ticks: found.progress.ticks.length, notes: Object.keys(found.progress.notes).length })}</p>}
               <div className="sheet__row">
                 <button type="button" className="btn btn--cream" onClick={() => setFound(null)}>{t('cancel')}</button>
-                <button type="button" className="btn btn--amber" disabled={locked} onClick={onImport}>{found.update ? t('updateKitBtn') : t('importKit')}</button>
+                <button type="button" className="btn btn--amber" disabled={locked || botBusy} onClick={onImport}>{found.update ? t('updateKitBtn') : t('importKit')}</button>
               </div>
             </div>
           )}
@@ -221,8 +228,8 @@ export default function NewKit({ onBack, onAbout, onDone }) {
           <h2 className="card__title" id="import-title"><IconImport size={18} /> {t('importTitle')}</h2>
           <p className="card__meta">{t('importBody')}</p>
           <div className="way__row">
-            <button type="button" className="btn btn--navy" disabled={locked} onClick={onPaste}><IconPaste size={18} /> {t('paste')}</button>
-            <button type="button" className="btn btn--line" disabled={locked} onClick={() => filePicker.current?.click()}><IconFile size={18} /> {t('chooseFile')}</button>
+            <button type="button" className="btn btn--navy" disabled={locked || botBusy} onClick={onPaste}><IconPaste size={18} /> {t('paste')}</button>
+            <button type="button" className="btn btn--line" disabled={locked || botBusy} onClick={() => filePicker.current?.click()}><IconFile size={18} /> {t('chooseFile')}</button>
           </div>
           {/* Opened by the button above; kept out of the way of keyboards and screen readers. */}
           <input ref={filePicker} type="file" className="way__file" accept=".json,.txt,application/json,text/plain"
@@ -234,7 +241,7 @@ export default function NewKit({ onBack, onAbout, onDone }) {
               <textarea id="kit-text" className="notes__box way__box" rows={5} value={typed} placeholder={t('pasteHere')}
                 autoCapitalize="off" autoCorrect="off" spellCheck={false}
                 onChange={(e) => { setTyped(e.target.value); setProblem(null) }} />
-              <button type="button" className="btn btn--navy" disabled={locked || typed.trim() === ''} onClick={() => take(typed)}>{t('readKit')}</button>
+              <button type="button" className="btn btn--navy" disabled={locked || botBusy || typed.trim() === ''} onClick={() => take(typed)}>{t('readKit')}</button>
             </div>
           )}
 
@@ -253,7 +260,7 @@ export default function NewKit({ onBack, onAbout, onDone }) {
             <h2 className="card__title" id="sample-title">{t('sampleTitle')}</h2>
             <p className="card__meta">{t('sampleBody')}</p>
             <div className="way__row">
-              <button type="button" className="btn btn--line" disabled={locked} onClick={onAddSample}>{t('sampleAdd')}</button>
+              <button type="button" className="btn btn--line" disabled={locked || botBusy} onClick={onAddSample}>{t('sampleAdd')}</button>
             </div>
           </section>
         )}

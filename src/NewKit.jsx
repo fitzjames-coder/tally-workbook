@@ -5,7 +5,7 @@ import { useKits } from './KitsContext'
 import { MAX_KIT_CHARS, readKit, rowFromKit } from './lib/kitFormat'
 import { sameGroupAs } from './lib/kits'
 import { compareVersions, updateKit as mergeVersion } from './lib/kitUpdate'
-import { BOT_SOURCE, DRIFT, HEADS_UP, LANGS, LEVELS, PROMPT_MARK, formatPrompt } from './lib/aiPrompt'
+import { BOT_SOURCE, DRIFT, HEADS_UP, LANGS, LEVELS, PROMPT_MARK, formatPrompt, roadmapPrompt } from './lib/aiPrompt'
 import { askBot } from './lib/bot'
 import { isRoadmap, looksLikeRoadmap, readRoadmap, rowFromRoadmap, withChanges } from './lib/roadmapFormat'
 import { copyText } from './lib/copy'
@@ -275,6 +275,8 @@ export default function NewKit({ roadmap = false, onBack, onAbout, onDone }) {
           {origin === 'import' && results}
         </section>
 
+        {roadmap && <RoadmapPrompt />}
+
         {!roadmap && <>
         <BotCard locked={locked} busy={botBusy} setBusy={setBotBusy} onKit={(text) => take(text, false, 'bot')}
           onStart={() => { setOrigin('bot'); setFound(null); setProblem(null) }} onError={(error) => { setOrigin('bot'); setFound(null); setProblem({ error }) }}>
@@ -453,6 +455,26 @@ function Drift() {
       <p className="card__meta">{t('driftBody')}</p>
       <button type="button" className="btn btn--line way__wide" onClick={onCopy}>{t('driftCopy')}</button>
       {state === 'done' && <p className="note note--green" role="status">{t('driftCopied')}</p>}
+      {state === 'failed' && <p className="note note--red" role="alert">{t('aiCopyFailed')}</p>}
+    </section>
+  )
+}
+
+function RoadmapPrompt() {
+  const { lang, t } = useLang()
+  const [rmLang, setRmLang] = useKept('workbook-road-lang', LANGS, lang)
+  const [state, setState] = useState('idle') // idle | done | failed
+  async function onCopy() {
+    setState((await copyText(roadmapPrompt(rmLang))) ? 'done' : 'failed')
+  }
+  return (
+    <section className="card way way--roadprompt" aria-labelledby="roadprompt-title">
+      <h2 className="card__title" id="roadprompt-title"><IconCopy size={18} /> {t('roadPromptTitle')}</h2>
+      <p className="card__meta">{t('roadPromptBody')}</p>
+      <p className="levels__label" aria-hidden="true">{t('roadLanguage')}</p>
+      <Choice label={t('roadLanguage')} options={LANGS} value={rmLang} onPick={(v) => { setRmLang(v); setState('idle') }} labelOf={(v) => t(v === 'de' ? 'langDe' : 'langEn')} wide />
+      <button type="button" className="btn btn--line way__wide" onClick={onCopy}>{t('roadPromptCopy')}</button>
+      {state === 'done' && <p className="note note--green" role="status">{t('roadPromptCopied')}</p>}
       {state === 'failed' && <p className="note note--red" role="alert">{t('aiCopyFailed')}</p>}
     </section>
   )

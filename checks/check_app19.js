@@ -113,7 +113,7 @@ const path = require('path');
   say('2 new button', await page.locator('.bar__new').innerText());
   await shot('19-2-empty');
   await page.locator('.bar__new').click(); await page.waitForSelector('.way');
-  say('3 new roadmap screen', [await page.locator('.bar__title').innerText(), await page.locator('.way').count(), await page.locator('.way .card__title').innerText()]);
+  say('3 new roadmap screen', [await page.locator('.bar__title').innerText(), await page.locator('.way').count(), await page.locator('.way--roadimport .card__title').innerText()]);
   await clip(JSON.stringify(road)); await page.getByRole('button', { name: 'Paste' }).click(); await page.waitForSelector('.found');
   say('4 found', [await page.locator('.found__label').innerText(), await page.locator('.found__facts').first().innerText()]);
   await page.getByRole('button', { name: 'Import roadmap' }).click(); await page.waitForSelector('.road');

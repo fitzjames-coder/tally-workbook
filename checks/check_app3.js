@@ -78,7 +78,7 @@ const path = require('path');
   await page.getByRole('button', { name: 'New kit' }).click();
   say('2 new-kit screen', await page.innerText('.body')); await shot('c2-new-screen');
   loseNext = 1; // the answer to the very first write is lost on the way back
-  await page.getByRole('button', { name: 'Add sample kit' }).click();
+  await page.locator('.way__file').setInputFiles(require('path').join(__dirname, 'sample.kit.json')); await page.locator('.found').getByRole('button', { name: 'Import kit' }).click();
   await page.waitForSelector('.kit');
   say('3 added with its answer lost: cards, rows on server, red notices', [await page.locator('.kit').count(), kits.length, await page.locator('.note--red').count()]);
   say('3 card', await page.innerText('.kit')); say('3 tabs', await tabs()); await overflow('list 390'); await shot('c3-list');
@@ -190,7 +190,7 @@ const path = require('path');
   say('15 delete of a vanished kit: red notices', await page.locator('.note--red').count()); say('15 list', await page.innerText('.card'));
 
   // Ordinary delete, with Cancel first.
-  await page.getByRole('button', { name: 'New kit' }).click(); await page.getByRole('button', { name: 'Add sample kit' }).click(); await page.waitForSelector('.kit');
+  await page.getByRole('button', { name: 'New kit' }).click(); await page.locator('.way__file').setInputFiles(require('path').join(__dirname, 'sample.kit.json')); await page.locator('.found').getByRole('button', { name: 'Import kit' }).click(); await page.waitForSelector('.kit');
   await act('Delete').click(); await page.getByRole('button', { name: 'Cancel' }).click();
   say('16 after Cancel: kits shown, rows on server', [await page.locator('.kit').count(), kits.length]);
   await act('Delete').click(); await page.locator('.sheet .btn--red').click(); await page.waitForSelector('.card');

@@ -8,7 +8,6 @@ import { compareVersions, updateKit as mergeVersion } from './lib/kitUpdate'
 import { BOT_SOURCE, LANGS, LEVELS, PROMPT_MARK, formatPrompt } from './lib/aiPrompt'
 import { askBot } from './lib/bot'
 import { copyText } from './lib/copy'
-import { SAMPLE_KIT, SAMPLE_SOURCE } from './lib/sampleKit'
 import LangStrip from './components/LangStrip'
 import { IconBack, IconBot, IconCopy, IconFile, IconImport, IconPaste } from './components/Icons'
 
@@ -37,14 +36,12 @@ export default function NewKit({ onBack, onAbout, onDone }) {
   const [botBusy, setBotBusy] = useState(false)  // the bot is writing a kit
   const filePicker = useRef(null)
   const sent = useRef(null)     // the id of the row this screen last asked to add
-  const sampleId = useRef(null) // one id for the sample, however often it is asked for
   const updating = useRef(null) // { id, version }: the update this screen last asked for
   const carry = useRef(null)    // { id, progress }: a shared kit's ticks and notes, sent once the kit is in
   const alive = useRef(true)    // false once this screen has closed
   useEffect(() => { alive.current = true; return () => { alive.current = false } }, [])
 
   const locked = saved || busyId !== null || state !== 'ready' // nothing is added while offline or busy
-  const haveSample = kits.some(k => k.source === SAMPLE_SOURCE)
 
   // A kit that reached the server counts as added, even when the answer
   // to the request was lost and the screen first said "not saved": as soon
@@ -174,13 +171,6 @@ export default function NewKit({ onBack, onAbout, onDone }) {
     addKit(row, found.rowId)
   }
 
-  function onAddSample() {
-    if (!sampleId.current) sampleId.current = crypto.randomUUID()
-    carry.current = null
-    sent.current = sampleId.current
-    addKit(rowFromKit(SAMPLE_KIT), sampleId.current)
-  }
-
   const facts = found && [
     t('kitFacts', found.facts),
     found.kit.source ? t('fromSource', { source: found.kit.source }) : null,
@@ -248,6 +238,8 @@ export default function NewKit({ onBack, onAbout, onDone }) {
           {origin === 'import' && results}
         </section>
 
+        <DirectDeposit />
+
         <BotCard locked={locked} busy={botBusy} setBusy={setBotBusy} onKit={(text) => take(text, false, 'bot')}
           onStart={() => { setOrigin('bot'); setFound(null); setProblem(null) }} onError={(error) => { setOrigin('bot'); setFound(null); setProblem({ error }) }}>
           {origin === 'bot' && results}
@@ -255,15 +247,6 @@ export default function NewKit({ onBack, onAbout, onDone }) {
 
         <OtherAi />
 
-        {!haveSample && (
-          <section className="card way" aria-labelledby="sample-title">
-            <h2 className="card__title" id="sample-title">{t('sampleTitle')}</h2>
-            <p className="card__meta">{t('sampleBody')}</p>
-            <div className="way__row">
-              <button type="button" className="btn btn--line" disabled={locked || botBusy} onClick={onAddSample}>{t('sampleAdd')}</button>
-            </div>
-          </section>
-        )}
       </main>
     </div>
   )
@@ -363,6 +346,32 @@ function OtherAi() {
       <Choice label={t('kitLanguage')} options={LANGS} value={kitLang} onPick={(v) => { setKitLang(v); setState('idle') }} labelOf={(v) => t(v === 'de' ? 'langDe' : 'langEn')} wide />
       <button type="button" className="btn btn--line way__wide" onClick={onCopy}>{t('aiCopy')}</button>
       {state === 'done' && <p className="note note--green" role="status">{t('aiCopied')}</p>}
+      {state === 'failed' && <p className="note note--red" role="alert">{t('aiCopyFailed')}</p>}
+    </section>
+  )
+}
+
+// Claude Direct Deposit (P3, ruled Alpha 17 Dec 2026): copy one block, paste
+// it into any Claude conversation with your question under it, and that
+// conversation writes the kit straight into this app. No Import needed.
+function DirectDeposit() {
+  const { lang, t } = useLang()
+  const [level, setLevel] = useKept('workbook-deposit-level', LEVELS, 'concise')
+  const [kitLang, setKitLang] = useKept('workbook-deposit-lang', LANGS, lang)
+  const [state, setState] = useState('idle') // idle | done | failed
+  async function onCopy() {
+    setState((await copyText(formatPrompt(level, kitLang, false, true))) ? 'done' : 'failed')
+  }
+  return (
+    <section className="card way" aria-labelledby="deposit-title">
+      <h2 className="card__title" id="deposit-title"><IconCopy size={18} /> {t('depositTitle')}</h2>
+      <p className="card__meta">{t('depositBody')}</p>
+      <Choice label={t('aiLevel')} options={LEVELS} value={level} onPick={(v) => { setLevel(v); setState('idle') }} labelOf={(v) => t(LEVEL_LABEL[v])} />
+      <p className="levels__hint">{t('aiHint_' + level)}</p>
+      <p className="levels__label" aria-hidden="true">{t('kitLanguage')}</p>
+      <Choice label={t('kitLanguage')} options={LANGS} value={kitLang} onPick={(v) => { setKitLang(v); setState('idle') }} labelOf={(v) => t(v === 'de' ? 'langDe' : 'langEn')} wide />
+      <button type="button" className="btn btn--line way__wide" onClick={onCopy}>{t('depositCopy')}</button>
+      {state === 'done' && <p className="note note--green" role="status">{t('depositCopied')}</p>}
       {state === 'failed' && <p className="note note--red" role="alert">{t('aiCopyFailed')}</p>}
     </section>
   )

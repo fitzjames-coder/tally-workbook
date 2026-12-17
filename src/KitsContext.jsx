@@ -86,6 +86,21 @@ export function KitsProvider({ children }) {
     return () => { loadNo.current += 1 } // a load still on its way is dropped
   }, [load])
 
+  // Back in the front with a connection: read the list again, quietly, so a
+  // kit that Claude put in directly (Claude Direct Deposit, P3) shows up
+  // without closing the app. At most once every 10 seconds.
+  const lastLook = useRef(0)
+  useEffect(() => {
+    if (saved) return undefined
+    const look = () => {
+      if (document.visibilityState !== 'visible' || Date.now() - lastLook.current < 10000) return
+      lastLook.current = Date.now()
+      load(true)
+    }
+    document.addEventListener('visibilitychange', look)
+    return () => document.removeEventListener('visibilitychange', look)
+  }, [saved, load])
+
   // While the saved copy is on screen, look again by itself: as soon as the
   // connection is back or the app returns to the front, and every few
   // seconds besides, because a phone does not always say when it is back.

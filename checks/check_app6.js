@@ -189,11 +189,8 @@ const path = require('path');
   say('9 import refused: notice, still on New kit, kit still ready', [await page.innerText('.note--red'), await page.locator('.way').count() > 0, await page.locator('.found').count()]);
   mode = 'ok'; await page.getByRole('button', { name: 'Import kit' }).click(); await page.waitForSelector('.tabs'); say('9 tried again: kits', await page.locator('.kit__title').allInnerTexts());
 
-  // 10 the sample kit, in the same format
-  await newKit(); say('10 sample card shown', await page.getByRole('button', { name: 'Add sample kit' }).count());
-  await page.getByRole('button', { name: 'Add sample kit' }).click(); await page.waitForSelector('.tabs'); await openKit('Sample kit');
-  say('10 sample head', await page.innerText('.khead')); say('10 sample dark box', await page.innerText('.cmd')); say('10 sample labels', await page.locator('.phase__label').allInnerTexts());
-  await toList(); await newKit(); say('10 sample card gone once added', await page.getByRole('button', { name: 'Add sample kit' }).count());
+  // 10 the built-in sample card is gone (17 Dec); Claude Direct Deposit stands in its place
+  await newKit(); say('10 sample card gone, deposit card shown', [await page.getByRole('button', { name: 'Add sample kit' }).count(), await page.getByRole('button', { name: 'Copy Claude instructions' }).count()]);
 
   // 11 About from New kit
   await pick(file('about.kit.json', JSON.stringify({ ...copy, id: 'about-test', title: 'Kept under About' }))); await page.waitForSelector('.found');

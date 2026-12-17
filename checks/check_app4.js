@@ -83,7 +83,7 @@ const path = require('path');
       user: { id: '00000000-0000-0000-0000-000000000000', aud: 'authenticated', role: 'authenticated', email: 'you@example.com', app_metadata: {}, user_metadata: {}, created_at: '2026-01-01T00:00:00Z' } }));
   }, 'sb-' + ref + '-auth-token');
   await page.reload({ waitUntil: 'networkidle' });
-  await page.getByRole('button', { name: 'New kit' }).click(); await page.getByRole('button', { name: 'Add sample kit' }).click(); await page.waitForSelector('.kit');
+  await page.getByRole('button', { name: 'New kit' }).click(); await page.locator('.way__file').setInputFiles(require('path').join(__dirname, 'sample.kit.json')); await page.locator('.found').getByRole('button', { name: 'Import kit' }).click(); await page.waitForSelector('.kit');
   say('0 list card', await page.innerText('.kit')); say('0 open button name', await page.locator('.kit__open').getAttribute('aria-label'));
 
   await open();

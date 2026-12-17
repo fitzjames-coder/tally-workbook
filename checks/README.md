@@ -30,6 +30,7 @@ Every walk ends with a line `PROBLEMS: []` when nothing went wrong.
 | check_app10.js | Kept group names, Rename and Delete for groups (Step 4g) |
 | check_app11.js | Kit versions: a newer kit file replaces a kit you have (Step 4e) |
 | check_app12.js | Pictures from the kit file, full-size view, a drawing that tries to run code (Step 5) |
+| check_app13.js | Share: a kit file with ticks and notes, the download fallback, and importing one (Step 6a) |
 | check_reader.mjs | The kit reader on good and broken kit text (bundle first, see its top lines) |
 | shot.js | Screenshots of a local HTML page at phone width |
 | make_icons.py | The placeholder home-screen icons |

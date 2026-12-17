@@ -5,8 +5,8 @@ import { countedKeys, dropNoteDraft, isUnreachable, keepNoteDraft, listOf, noteD
 import { SAMPLE_SOURCE } from './lib/sampleKit'
 import Rich from './lib/richText'
 import LangStrip from './components/LangStrip'
-import { IconAsk, IconBack, IconCopy, IconFolder } from './components/Icons'
-import { AskSheet, ExportSheet } from './CopySheets'
+import { IconAsk, IconBack, IconCopy, IconFolder, IconShare } from './components/Icons'
+import { AskSheet, ExportSheet, ShareSheet } from './CopySheets'
 import Picture from './Picture'
 import { lineTag, linesInOrder, linesOfGonePhase, phasesInOrder } from './lib/kitUpdate'
 
@@ -393,6 +393,7 @@ export default function KitView({ kit, onBack, onAbout, fromUpdate = false }) {
       <header className="bar">
         <button type="button" className="bar__icon bar__icon--lead" onClick={onBack} aria-label={t('back')}><IconBack size={22} /></button>
         <h1 className="bar__title bar__title--kit">{kit.title}</h1>
+        <button type="button" className="bar__icon" onClick={() => setSheet('share')} aria-label={t('shareBtn')}><IconShare size={20} /></button>
         <button type="button" className="bar__icon" onClick={() => setSheet('export')} aria-label={t('exportBtn')}><IconCopy size={20} /></button>
         <span className="pill pill--amber">v{kit.kit_version}</span>
       </header>
@@ -407,7 +408,10 @@ export default function KitView({ kit, onBack, onAbout, fromUpdate = false }) {
           return i === undefined ? null : <Phase key={item.live} kit={kit} phase={phases[i]} slot={i} number={numbers[i]} count={count} off={saved} onAsk={setSheet} />
         })}
         {phases.length > 0 && (
-          <button type="button" className="btn btn--navy kexport" onClick={() => setSheet('export')}><IconCopy size={18} /> {t('exportBtn')}</button>
+          <>
+            <button type="button" className="btn btn--navy kexport" onClick={() => setSheet('export')}><IconCopy size={18} /> {t('exportBtn')}</button>
+            <button type="button" className="btn btn--line kshare" onClick={() => setSheet('share')}><IconShare size={18} /> {t('shareBtn')}</button>
+          </>
         )}
         {links.length > 0 && (
           <section className="card sources" aria-labelledby="sources-title">
@@ -417,6 +421,7 @@ export default function KitView({ kit, onBack, onAbout, fromUpdate = false }) {
         )}
       </main>
       {sheet === 'export' && <ExportSheet kit={kit} numbers={numbers} count={count} onClose={closeSheet} />}
+      {sheet === 'share' && <ShareSheet kit={kit} onClose={closeSheet} />}
       {typeof sheet === 'number' && phases[sheet] && <AskSheet kit={kit} slot={sheet} numbers={numbers} count={count} onClose={closeSheet} />}
     </div>
   )

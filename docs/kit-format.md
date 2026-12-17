@@ -103,6 +103,23 @@ connection leaves the pictures out; they show again once online.
 - A work sheet's verification list is not copied into a kit. The checkpoints and Export do that job.
 - Unknown fields are dropped on import. One old name is still read: `cmd` on a line, a single dark box, from before the format was approved.
 
+## Shared kits
+
+Share (Step 6) makes a kit file from a kit you have: everything the kit
+carries, its pictures included, plus your ticks and notes in one optional
+part (P9, ruled Bravo):
+
+```json
+"progress": { "ticks": ["1a", "C1"], "notes": { "2": "Used the orbital sander" } }
+```
+
+`ticks` lists line keys, `notes` maps big-step keys to text. On import, only
+keys the kit has are kept, and a note is at most 20,000 characters. A new kit
+brings them in; a newer version of a kit you already have leaves them out
+and keeps yours. Notes not yet saved are taken as typed. Ticks on
+crossed-out lines stay with you, and the crossed-out lines themselves are
+not in the file.
+
 ## Newer versions
 
 A kit file whose `id` matches a kit you already have, with a higher

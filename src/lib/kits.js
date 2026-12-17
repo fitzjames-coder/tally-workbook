@@ -256,6 +256,20 @@ export async function setTick(kitId, stepKey, on) {
   }
 }
 
+// A shared kit's ticks and notes, written once the kit is in (P9, Bravo).
+// Sending it twice is harmless: ticks already there stay, notes are the same text.
+export async function addProgress(kitId, ticks, notes) {
+  const rows = ticks.map(stepKey => ({ kit_id: kitId, step_key: stepKey }))
+  if (rows.length) {
+    await write(signal => supabase.from('workbook_ticks').upsert(rows, { onConflict: 'kit_id,step_key', ignoreDuplicates: true }).abortSignal(signal))
+  }
+  const at = new Date().toISOString()
+  const noteRows = Object.entries(notes).map(([phaseKey, body]) => ({ kit_id: kitId, phase_key: phaseKey, body, updated_at: at }))
+  if (noteRows.length) {
+    await write(signal => supabase.from('workbook_notes').upsert(noteRows, { onConflict: 'kit_id,phase_key' }).abortSignal(signal))
+  }
+}
+
 // One notes box per big step. The last save wins.
 export async function saveNote(kitId, phaseKey, body) {
   await write(signal => supabase.from('workbook_notes')

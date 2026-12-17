@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { useLang } from './lib/i18n'
+import { useLang, wordsIn } from './lib/i18n'
 import { useKits } from './KitsContext'
 import { countedKeys, dropNoteDraft, isUnreachable, keepNoteDraft, listOf, noteDraft, partsOf, progressOf, saveNote } from './lib/kits'
 import { SAMPLE_SOURCE } from './lib/sampleKit'
@@ -8,6 +8,8 @@ import LangStrip from './components/LangStrip'
 import { IconAsk, IconBack, IconCopy, IconFolder, IconShare } from './components/Icons'
 import { AskSheet, ExportSheet, ShareSheet } from './CopySheets'
 import Picture from './Picture'
+import Listen, { useStopOnLeave } from './Listen'
+import { headWords, phaseWords, plain as plainText } from './lib/speak'
 import { lineTag, linesInOrder, linesOfGonePhase, phasesInOrder } from './lib/kitUpdate'
 
 // One open kit, laid out from the kit format (docs/kit-format.md).
@@ -147,6 +149,7 @@ function KitHead({ kit }) {
   if (!kit.group_name && !facts && !c.summary && needs.length === 0 && notes.length === 0 && !c.watch && !c.stop) return null
   return (
     <section className="khead" aria-label={kit.title}>
+      <Listen id="head" lang={kit.language} label={t('listenHead')} words={() => headWords(kit, wordsIn(kit.language))} />
       {kit.group_name && <p className="khead__group"><span className="gpill gpill--static"><IconFolder size={14} /> {kit.group_name}</span></p>}
       {facts && <p className="khead__facts">{facts}</p>}
       {c.summary && <p className="khead__sum"><Rich text={c.summary} /></p>}
@@ -258,9 +261,17 @@ function Phase({ kit, phase, slot, number, count, off, onAsk }) {
         {!optional && counted.length > 0 && <span className="phase__count">{done}/{counted.length}</span>}
       </header>
       <div className="phase__body">
-        <button type="button" className="ask" onClick={() => onAsk(slot)}>
-          <IconAsk size={16} /> {optional ? t('askAboutOpt', { title: phase.title }) : t('askAbout', { n: number })}
-        </button>
+        <div className="phase__tools">
+          <button type="button" className="ask" onClick={() => onAsk(slot)}>
+            <IconAsk size={16} /> {optional ? t('askAboutOpt', { title: phase.title }) : t('askAbout', { n: number })}
+          </button>
+          <Listen id={'phase-' + phase.key} lang={kit.language} label={t('listenTo', { what: label })} words={() => {
+            // Read in the kit's own language, labels included.
+            const tk = wordsIn(kit.language)
+            const lead2 = optional ? tk('onlyIf', { what: plainText(phase.only_if) }) : tk('stepOf', { n: number, m: count })
+            return phaseWords(phase, lead2 + (phase.tool ? ' · ' + plainText(phase.tool) : ''), tk)
+          }} />
+        </div>
         {(phase.input || phase.output) && (
           <p className="phase__io">
             {phase.input && <span><b>{t('input')}:</b> <Rich text={phase.input} /></span>}
@@ -349,6 +360,7 @@ function UpdateBand({ kit }) {
 
 export default function KitView({ kit, onBack, onAbout, fromUpdate = false }) {
   const { t } = useLang()
+  useStopOnLeave()
   const { saved, notice, load } = useKits()
   const phases = partsOf(kit.content?.phases)
   const links = partsOf(kit.content?.links).filter(l => isWebLink(l.url))

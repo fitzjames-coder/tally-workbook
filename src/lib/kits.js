@@ -25,8 +25,15 @@ export { phaseKeys, countedKeys, progressOf, listOf, partsOf, groupName, sameGro
 // app. Past CACHE_MAX the copy leaves the pictures out: offline, the kit
 // still reads, its pictures show again once there is a connection.
 const CACHE_MAX = 1500000
-const withoutPictures = (kits) => kits.map(k => (k.content && typeof k.content === 'object' && k.content.pictures
-  ? { ...k, content: { ...k.content, pictures: undefined } } : k))
+// Web photos are only an address, so they stay; drawings and embedded images go.
+const withoutPictures = (kits) => kits.map(k => {
+  const pics = k.content && typeof k.content === 'object' ? k.content.pictures : null
+  if (!pics || typeof pics !== 'object') return k
+  const kept = Object.fromEntries(Object.entries(pics).filter(([, p]) => p && typeof p.url === 'string' && !p.svg && !p.data))
+  if (Object.keys(kept).length === Object.keys(pics).length) return k
+  // The mark tells Share that this copy is missing pictures; it never leaves the phone.
+  return { ...k, content: { ...k.content, pictures: Object.keys(kept).length ? kept : undefined, pictures_left_out: true } }
+})
 function saveCache(kits) {
   const owner = storedUserId()
   if (!owner) return // locked meanwhile: keep nothing

@@ -19,7 +19,7 @@ export function shareFileName(kit) {
 export function kitFile(kit, noteOf) {
   const out = { format: KIT_FORMAT, format_version: KIT_FORMAT_VERSION }
   for (const [key, value] of Object.entries(kit.content || {})) {
-    if (!APP_FIELDS.includes(key) && key !== 'format' && key !== 'format_version') out[key] = value
+    if (!APP_FIELDS.includes(key) && key !== 'format' && key !== 'format_version' && key !== 'pictures_left_out') out[key] = value
   }
   // Only ticks on lines the kit still has; a tick on a crossed-out line stays with you.
   const lines = new Set()
@@ -35,9 +35,8 @@ export function kitFile(kit, noteOf) {
   }
   if (ticks.length || Object.keys(notes).length) out.progress = { ticks, notes }
   const text = JSON.stringify(out) // compact, so it stays as small as the kit that came in
-  const named = partsOf(kit.content?.phases).some(p => p.picture || partsOf(p.steps).some(s => s.picture))
-  const pics = kit.content?.pictures
-  const problem = named && !(pics && typeof pics === 'object' && Object.keys(pics).length) ? 'noPictures'
+  // The offline copy marks a kit whose drawings it left out to save room.
+  const problem = kit.content?.pictures_left_out === true ? 'noPictures'
     : text.length > MAX_KIT_CHARS ? 'tooBig' : null
   return { text, counts: { ticks: ticks.length, notes: Object.keys(notes).length }, problem }
 }

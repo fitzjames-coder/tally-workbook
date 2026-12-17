@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useLang } from './lib/i18n'
-import { pictureRatio, pictureSrc } from './lib/pictures'
+import { isWebPhoto, pictureRatio, pictureSrc, siteOf } from './lib/pictures'
 import { IconClose } from './components/Icons'
 
 // A picture that came inside the kit file (Step 5, brief L10). It is only
@@ -20,7 +20,21 @@ export default function Picture({ kit, name }) {
   const src = useMemo(() => pictureSrc(pic), [pic])
   const ratio = useMemo(() => pictureRatio(pic), [pic])
   const [brokenSrc, setBrokenSrc] = useState(null)
+  // A web photo that failed offline is tried again once the connection is back.
+  useEffect(() => {
+    if (brokenSrc !== src || !isWebPhoto(pic)) return undefined
+    const again = () => setBrokenSrc(null)
+    window.addEventListener('online', again)
+    return () => window.removeEventListener('online', again)
+  }, [brokenSrc, src, pic])
   const alt = typeof pic?.alt === 'string' ? pic.alt : ''
+  // A web photo loads from its site, which is told nothing about this app's page.
+  const web = isWebPhoto(pic)
+  const page = web ? (typeof pic.page === 'string' && /^https:\/\//i.test(pic.page) ? pic.page : pic.url) : null
+  const credit = web && (
+    <a className="kpic__credit" href={page} target="_blank" rel="noopener noreferrer">{t('photoFrom', { site: siteOf(page) })}</a>
+  )
+  const webProps = web ? { referrerPolicy: 'no-referrer' } : {}
 
   useEffect(() => {
     if (!big) return undefined
@@ -33,20 +47,30 @@ export default function Picture({ kit, name }) {
   }, [big])
 
   if (!src) return null
-  if (brokenSrc === src) return <p className="kpic kpic--broken">{alt ? t('pictureBrokenAlt', { alt }) : t('pictureBroken')}</p>
+  if (brokenSrc === src) {
+    return (
+      <p className="kpic kpic--broken">
+        {web ? t('photoBroken') : alt ? t('pictureBrokenAlt', { alt }) : t('pictureBroken')}
+        {web && alt && <> {/[.!?]$/.test(alt) ? alt : alt + '.'}</>}
+        {web && <> {credit}</>}
+      </p>
+    )
+  }
   return (
     <figure className="kpic">
       <button type="button" ref={opener} className="kpic__btn" onClick={() => setBig(true)} aria-label={alt ? t('pictureOpen', { alt }) : t('pictureOpenPlain')}>
-        <img src={src} alt={alt} loading="lazy" decoding="async" style={ratio ? { aspectRatio: String(ratio) } : undefined}
-          onError={() => setBrokenSrc(src)} />
+        {/* The address goes on last, after the referrer rule and lazy loading, so
+            the photo's site is never told this app's page. */}
+        <img {...webProps} loading="lazy" decoding="async" alt={alt} style={ratio ? { aspectRatio: String(ratio) } : undefined}
+          onError={() => setBrokenSrc(src)} src={src} />
       </button>
-      {alt && <figcaption className="kpic__cap">{alt}</figcaption>}
+      {(alt || web) && <figcaption className="kpic__cap">{alt}{alt && web ? ' · ' : ''}{credit}</figcaption>}
       {big && (
         <div className="sheet-back kpic__back" onClick={(e) => { if (e.target === e.currentTarget) setBig(false) }}>
           <div className="kpic__big" role="dialog" aria-modal="true" aria-label={alt || t('picture')}>
             <button type="button" className="kpic__close" autoFocus onClick={() => setBig(false)} aria-label={t('close')}><IconClose size={22} /></button>
-            <img src={src} alt={alt} />
-            {alt && <p className="kpic__cap kpic__cap--big">{alt}</p>}
+            <img {...webProps} alt={alt} src={src} />
+            {(alt || web) && <p className="kpic__cap kpic__cap--big">{alt}{alt && web ? ' · ' : ''}{credit}</p>}
           </div>
         </div>
       )}

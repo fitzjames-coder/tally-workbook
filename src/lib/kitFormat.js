@@ -186,6 +186,16 @@ function readPhase(p, n, phases, lines) {
 }
 
 // Pictures ride inside the kit file and are kept in the kit's own row (P5).
+// An https address a browser can open: no user name or password, a real
+// host name with a dot, nothing the address reader refuses.
+function isWebAddress(v) {
+  if (typeof v !== 'string' || v.length > 2000 || !/^https:\/\/[^\s]+$/i.test(v)) return false
+  try {
+    const u = new URL(v)
+    return u.protocol === 'https:' && !u.username && !u.password && /^[a-z0-9.-]+\.[a-z0-9-]{2,}$/i.test(u.hostname)
+  } catch { return false }
+}
+
 function readPictures(v) {
   const pictures = []
   if (!isObject(v)) return {}
@@ -197,7 +207,13 @@ function readPictures(v) {
     // picture must be a plain image type, sent as base64.
     if (SVG_START.test(text(pic.svg))) out.svg = text(pic.svg)
     else if (DATA_IMAGE.test(text(pic.data))) out.data = text(pic.data).replace(/\s+/g, '')
-    if (out.svg || out.data) pictures.push([name, out])
+    // A real photo from the web (ruled 17 Dec, Alpha): its https address,
+    // and the page it is on. It loads only as an image, and only online.
+    else if (isWebAddress(text(pic.url))) {
+      out.url = text(pic.url)
+      if (isWebAddress(text(pic.page))) out.page = text(pic.page)
+    }
+    if (out.svg || out.data || out.url) pictures.push([name, out])
   }
   return Object.fromEntries(pictures)
 }

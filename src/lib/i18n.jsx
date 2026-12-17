@@ -38,6 +38,16 @@ export function LangProvider({ children }) {
   return <LangContext.Provider value={value}>{children}</LangContext.Provider>
 }
 
+// The app's words in one given language, whatever the switch says: read
+// aloud uses the kit's own language, so one voice reads it all.
+export function wordsIn(lang) {
+  const table = STRINGS[lang] || STRINGS.en
+  return (key, vars) => {
+    const text = table[key] ?? STRINGS.en[key] ?? key
+    return vars ? text.replace(/\{(\w+)\}/g, (mark, name) => (name in vars ? String(vars[name]) : mark)) : text
+  }
+}
+
 export function useLang() {
   return useContext(LangContext)
 }

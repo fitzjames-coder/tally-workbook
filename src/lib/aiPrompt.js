@@ -10,9 +10,9 @@ export const LEVELS = ['simple', 'concise', 'detailed']
 export const PROMPT_MARK = 'TALLY WORKBOOK KIT REQUEST'
 
 const LEVEL_RULES = {
-  simple: 'SIMPLE: the shortest kit that still gets the job done. Few big steps, one short line per action, a dark box only where something must be typed or clicked exactly. No table, no drawings, no "only if" lines unless the task really branches. A checkpoint only on the big steps where a mistake would be costly.',
-  concise: 'CONCISE: the middle level. Every action as its own line, exact values, menu paths and file names in dark boxes, one checkpoint per big step. A watch-out band where people commonly go wrong. A drawing only when a shape or layout is hard to put in words.',
-  detailed: 'DETAILED: the fullest kit. Everything in Concise, plus: what you need before you start, notes on assumptions, the tool, input and output of each big step, short reasons where a step looks odd, checkpoints with their conditions as items, watch-out and stop bands, a small table where values are compared, drawings where they help, "only if" lines or big steps for the usual problems, and sources as links.',
+  simple: 'SIMPLE: the shortest kit that still gets the job done. Few big steps, one short line per action, a dark box only where something must be typed or clicked exactly. No table, no pictures, no "only if" lines unless the task really branches. A checkpoint only on the big steps where a mistake would be costly.',
+  concise: 'CONCISE: the middle level. Every action as its own line, exact values, menu paths and file names in dark boxes, one checkpoint per big step. A watch-out band where people commonly go wrong. A real photo or a drawing only when what something looks like is hard to put in words.',
+  detailed: 'DETAILED: the fullest kit. Everything in Concise, plus: what you need before you start, notes on assumptions, the tool, input and output of each big step, short reasons where a step looks odd, checkpoints with their conditions as items, watch-out and stop bands, a small table where values are compared, real photos or drawings where they help, "only if" lines or big steps for the usual problems, and sources as links.',
 }
 
 const EXAMPLE = {
@@ -60,7 +60,7 @@ export function formatPrompt(level) {
     LEVEL_RULES[lv],
     '',
     'HOW TO DELIVER IT',
-    '- If the kit has pictures, give it as a downloadable file named <id>.kit.json (use your file or code tool if you have one).',
+    '- If the kit has drawings or embedded images, give it as a downloadable file named <id>.kit.json (use your file or code tool if you have one).',
     '- Otherwise, or if you can\'t make files, put the whole kit in ONE code block. Nothing else inside the block.',
     '- Plain JSON only: double quotes, no comments, no trailing commas.',
     '- Outside the file or block, at most one short sentence. Don\'t repeat the steps in your answer.',
@@ -90,7 +90,8 @@ export function formatPrompt(level) {
     'Plain text only, never HTML. Three marks work: `exact name` for anything typed as written, **strong**, and [label](https://address) for a link.',
     '',
     'PICTURES',
-    '- "pictures" maps a short name, such as "p1", "p2" (at most 12 characters, same rule as keys), to {"alt", "svg"} for a drawing or {"alt", "data"} for an image. "alt" is the caption shown under it.',
+    '- "pictures" maps a short name, such as "p1", "p2" (at most 12 characters, same rule as keys), to {"alt", "svg"} for a drawing, {"alt", "url", "page"} for a real photo from the web, or {"alt", "data"} for an embedded image. "alt" is the caption shown under it.',
+    '- A real photo is often better than a drawing: for a product, a part, a tool or what something should look like. "url" is the https address of the image file itself, "page" the https address of the web page it is on. Use only photos you actually found on that page; never make an address up. If you can\'t browse the web, use a drawing instead.',
     '- A drawing is SVG text starting with <svg, with a viewBox, written on ONE line, with single quotes inside it so the JSON stays valid. Simple shapes and labels only: no scripts, no links, no external images or fonts.',
     '- An image is a "data:image/png;base64,..." or jpeg address, shrunk first. The whole kit must stay under 1 MB.',
     '',

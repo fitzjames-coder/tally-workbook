@@ -22,6 +22,25 @@ const isKey = (key) => KEY.test(key) && !(key in Object.prototype)
 const TITLE_MAX = 200
 const cut = (s, n) => Array.from(s).slice(0, n).join('')
 
+// Sketches (Step 11): whole HTML pages for the layout, on the roadmap and on
+// a feature. They ride inside the roadmap, so Update versions them.
+export const SKETCH_MAX_CHARS = 400000
+const SKETCHES_PER_PLACE = 6
+const SKETCHES_MAX = 20
+function readSketches(v, where, count) {
+  if (v === undefined || v === null) return undefined
+  if (!Array.isArray(v)) fail('errRoadSketch', { where })
+  if (v.length > SKETCHES_PER_PLACE) fail('errRoadSketchMany', { where, max: SKETCHES_PER_PLACE })
+  const out = v.map((sk, i) => {
+    if (!isObject(sk) || typeof sk.html !== 'string' || sk.html.trim() === '') fail('errRoadSketch', { where })
+    if (sk.html.length > SKETCH_MAX_CHARS) fail('errRoadSketchBig', { where })
+    return { title: cut(text(sk.title), 120) || 'Sketch ' + (i + 1), html: sk.html }
+  })
+  count.n += out.length
+  if (count.n > SKETCHES_MAX) fail('errRoadSketchMany', { where, max: SKETCHES_MAX })
+  return out.length ? out : undefined
+}
+
 export const isRoadmap = (row) => row?.content?.format === ROADMAP_FORMAT
 export const featureTick = (key) => 'f' + key
 
@@ -50,6 +69,9 @@ export function readRoadmap(raw) {
     if (!/^[a-z]{2}$/.test(rm.language)) fail('errRoadHead', { field: 'language' })
     for (const field of ['source', 'origin', 'goal']) if (text(data[field])) rm[field] = cut(text(data[field]), 1000)
     if (!Array.isArray(data.features) || data.features.length === 0) fail('errRoadmapNoFeatures')
+    const sketchCount = { n: 0 }
+    const topSketches = readSketches(data.sketches, 'roadmap', sketchCount)
+    if (topSketches) rm.sketches = topSketches
     const keys = new Set()
     const useKey = (k) => {
       if (!isKey(k)) fail('errKitKey', { key: k.slice(0, 30) })
@@ -63,6 +85,8 @@ export function readRoadmap(raw) {
       if (!feature.title) fail('errRoadmapFeature', { n: i + 1 })
       if (text(f.why)) feature.why = cut(text(f.why), 500)
       if (f.only_if) feature.only_if = text(f.only_if) || 'wanted'
+      const fSketches = readSketches(f.sketches, feature.key, sketchCount)
+      if (fSketches) feature.sketches = fSketches
       feature.builds = (Array.isArray(f.builds) ? f.builds : []).map((b, j) => {
         if (!isObject(b)) fail('errRoadmapBuild', { n: i + 1, m: j + 1 })
         const build = { key: short(b.key) || (j < 26 ? feature.key + String.fromCharCode(97 + j) : feature.key + '.' + (j + 1)), title: cut(text(b.title), TITLE_MAX) }
@@ -125,10 +149,63 @@ export function roadmapChanges(oldRm, newRm) {
   const added = [], removed = [], renamed = []
   for (const [k, v] of b) if (!a.has(k)) added.push(v); else if (a.get(k).title !== v.title) renamed.push({ ...v, was: a.get(k).title })
   for (const [k, v] of a) if (!b.has(k)) removed.push(v)
-  return { from: oldRm?.version || '', to: newRm.version, added, removed, renamed }
+  // Places whose sketches changed: '' for the roadmap's own, else a feature key.
+  const sk = (x) => JSON.stringify(partsOf(x).map(y => [y.title, y.html]))
+  const sketches = []
+  if (sk(oldRm?.sketches) !== sk(newRm.sketches)) sketches.push('')
+  const oldF = new Map(partsOf(oldRm?.features).map(f => [f.key, f]))
+  for (const f of partsOf(newRm.features)) {
+    const was = oldF.get(f.key)
+    if (sk(was?.sketches) !== sk(f.sketches) && (was || partsOf(f.sketches).length)) sketches.push(f.key)
+  }
+  return { from: oldRm?.version || '', to: newRm.version, added, removed, renamed, sketches }
 }
 export function withChanges(newRm, oldRm) {
-  return { ...newRm, changes: roadmapChanges(oldRm, newRm) }
+  return carrySketches({ ...newRm, changes: roadmapChanges(oldRm, newRm) }, oldRm)
+}
+
+// A sketch an update replaced or dropped is kept as an earlier sketch, at
+// the place it lived ('' for the roadmap, else a feature key), until I
+// delete it myself. Earlier sketches never go back to the conversation and
+// can't come in from a file: only the app adds them.
+const sketchId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8)
+export function carrySketches(newRm, oldRm) {
+  const history = partsOf(oldRm?.sketch_history).filter(h => h && typeof h.html === 'string')
+  // Decided by the page itself, not its title: a sketch is earlier only when
+  // its html no longer appears at that place, and it is filed once.
+  const now = new Set()
+  const put = (place, list) => partsOf(list).forEach(sk => now.add(place + '\u0000' + sk.html))
+  put('', newRm.sketches)
+  partsOf(newRm.features).forEach(f => put(f.key, f.sketches))
+  const filed = new Set(history.map(h => h.place + '\u0000' + h.html))
+  const add = (place, list) => partsOf(list).forEach(sk => {
+    const k = place + '\u0000' + sk.html
+    if (now.has(k) || filed.has(k)) return
+    filed.add(k)
+    history.unshift({ id: sketchId(), title: sk.title, html: sk.html, place, from: oldRm?.version || '' })
+  })
+  add('', oldRm?.sketches)
+  partsOf(oldRm?.features).forEach(f => add(f.key, f.sketches))
+  const out = { ...newRm }
+  if (history.length) out.sketch_history = history; else delete out.sketch_history
+  return out
+}
+export function withoutEarlierSketch(rm, id) {
+  const rest = partsOf(rm.sketch_history).filter(h => h.id !== id)
+  const out = { ...rm }
+  if (rest.length) out.sketch_history = rest; else delete out.sketch_history
+  return out
+}
+export function earlierSketchText(rm, h, featureWord) {
+  const where = h.place === '' ? 'the roadmap' : featureWord + ' ' + h.place
+  return [
+    'TALLY WORKBOOK EARLIER SKETCH',
+    '',
+    `This is an earlier version of my sketch "${h.title}" (on ${where}), from my roadmap "${rm.title}" v${h.from}. Bring it back as the current sketch at that place in the next roadmap update, unchanged unless I say otherwise.`,
+    '',
+    h.html,
+    '',
+  ].join('\n')
 }
 
 // The text sent back to the conversation: the roadmap as it stands, with my
@@ -153,6 +230,8 @@ export function roadmapUpdateText(row, noteOf) {
   const notes = row.notes || {}
   const plain = { ...rm }
   delete plain.changes
+  delete plain.sketches_left_out
+  delete plain.sketch_history
   const lines = statusLines(rm, ticked, notes, noteOf)
   return [
     'TALLY WORKBOOK ROADMAP UPDATE',
@@ -162,6 +241,8 @@ export function roadmapUpdateText(row, noteOf) {
     'Reply with exactly ONE of these:',
     '- "No change", if the roadmap still fits.',
     `- The updated roadmap as plain JSON text in one code block, or as a downloadable file named ${rm.id}.roadmap.json. Same id, version raised by 0.1, every key I already have kept, new features or builds given new keys, removed ones left out. Then say in one line what changed.`,
+    '',
+    'SKETCHES: keep every sketch as it is unless it changed in this conversation; a changed sketch gets its whole new html. A new layout sketch goes in "sketches" on the roadmap or on its feature.',
     '',
     'WHERE I AM',
     ...lines,

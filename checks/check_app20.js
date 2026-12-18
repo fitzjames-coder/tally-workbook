@@ -126,7 +126,7 @@ const path = require('path');
   // a file update ending in .md, from the open roadmap
   const v3 = JSON.parse(JSON.stringify(v2)); v3.version = '1.2'; v3.features.push({ key: '3', title: 'Polish' });
   const fs2 = require('fs'); const f = path.join(out, 'brief-app.roadmap.md'); fs2.writeFileSync(f, '# Roadmap\n\n```json\n' + JSON.stringify(v3) + '\n```\n');
-  await page.locator('.rupdate').click(); await page.waitForSelector('.sheet');
+  await page.locator('.rupdate:not(.rupdate--end)').click(); await page.waitForSelector('.sheet');
   await page.locator('.sheet .way__file').setInputFiles(f); await page.waitForSelector('.found');
   say('5 file found', await page.locator('.found__facts').first().innerText());
   await page.locator('.found').getByRole('button', { name: 'Update roadmap' }).click(); await page.waitForTimeout(800);

@@ -133,20 +133,27 @@ export function withChanges(newRm, oldRm) {
 
 // The text sent back to the conversation: the roadmap as it stands, with my
 // ticks and notes, and what to answer. Works for any AI.
+// Every feature and build with its tick, and my notes per feature.
+function statusLines(rm, ticked, notes, noteOf, markOptional = false) {
+  const lines = []
+  for (const f of partsOf(rm.features)) {
+    const optFeature = markOptional && f.only_if
+    lines.push(`[${ticked.has(featureTick(f.key)) ? 'x' : ' '}] Feature ${f.key}: ${f.title}${optFeature ? ' (only if wanted)' : ''}`)
+    for (const b of partsOf(f.builds)) lines.push(`    [${ticked.has(b.key) ? 'x' : ' '}] ${b.key} ${b.title}${b.only_if || optFeature ? ' (only if wanted)' : ''}`)
+    const raw = noteOf ? noteOf(f.key) : notes[f.key]
+    const n = typeof raw === 'string' ? raw.trim() : ''
+    if (n) lines.push('    My notes: ' + n)
+  }
+  return lines
+}
+
 export function roadmapUpdateText(row, noteOf) {
   const rm = row.content
   const ticked = new Set(row.ticks || [])
   const notes = row.notes || {}
   const plain = { ...rm }
   delete plain.changes
-  const lines = []
-  for (const f of partsOf(rm.features)) {
-    lines.push(`[${ticked.has(featureTick(f.key)) ? 'x' : ' '}] Feature ${f.key}: ${f.title}`)
-    for (const b of partsOf(f.builds)) lines.push(`    [${ticked.has(b.key) ? 'x' : ' '}] ${b.key} ${b.title}${b.only_if ? ' (only if wanted)' : ''}`)
-    const raw = noteOf ? noteOf(f.key) : notes[f.key]
-    const n = typeof raw === 'string' ? raw.trim() : ''
-    if (n) lines.push('    My notes: ' + n)
-  }
+  const lines = statusLines(rm, ticked, notes, noteOf)
   return [
     'TALLY WORKBOOK ROADMAP UPDATE',
     '',
@@ -161,6 +168,34 @@ export function roadmapUpdateText(row, noteOf) {
     '',
     'THE ROADMAP',
     JSON.stringify(plain, null, 1),
+    '',
+  ].join('\n')
+}
+
+// End of build (Step 10, Annex B): the roadmap with my ticks and notes, and
+// how to draw the end of build card from them. Works for any AI.
+export const END_MODES = ['completed', 'paused', 'abandoned']
+export function endOfBuildText(row, mode, noteOf) {
+  const rm = row.content
+  const ticked = new Set(row.ticks || [])
+  const p = roadmapProgress(row)
+  const word = { completed: 'COMPLETED', paused: 'PAUSED', abandoned: 'ABANDONED' }[mode] || 'COMPLETED'
+  const heading = { completed: 'Build completed', paused: 'Build paused', abandoned: 'Build abandoned' }[mode] || 'Build completed'
+  return [
+    'TALLY WORKBOOK END OF BUILD',
+    '',
+    `Mode: ${word}. Roadmap "${rm.title}" (version ${rm.version}). Ticked in my app: ${p.buildsDone} of ${p.builds} builds, ${p.featuresDone} of ${p.features} features (not counting "only if wanted" ones).`,
+    '',
+    'Draw my end of build card from the roadmap below, as the LAST thing in your reply. Follow my Annex B if you have it; these rules are enough without it:',
+    `1. Heading in big bold letters: "${heading}".`,
+    '2. Sort every build into Done (ticked, and matches what this conversation shows; a ticked "only if wanted" build counts as done), Shelved (crossed out or set aside on purpose, "only if wanted" builds I never ticked, and anything ready to be built but not built yet) or Not done. If this conversation disagrees with a tick, say so in one line before the card.',
+    '3. Share done = done / (all builds - shelved). Banner colour: green #2E7D4F if everything not shelved is done, amber #E8A33D if half or more, red #B23A3A if less than half.',
+    '4. On the banner: the heading (cream #F7EBDD on green and red, navy #0D2049 on amber) and a line like "7 of 7 done, 1 shelved". Below it, a dark navy #0D2049 panel: one or two lines summing up the roadmap and the done items in white, shelved items in amber #E8A33D with a few words on why, not done items in light red #F09595. Then, in small print, the app version (for an app) and today\'s date.',
+    '5. Never taller than one phone screen: join items on one line with " · " or count them. Leave out an empty list. Nothing in red that I have not already been told about.',
+    '6. If you cannot draw cards, give the same content as short text in the same order.',
+    '',
+    'WHERE I AM',
+    ...statusLines(rm, ticked, row.notes || {}, noteOf, true),
     '',
   ].join('\n')
 }

@@ -4,11 +4,13 @@ import { useLang } from './lib/i18n'
 import { partsOf } from './lib/kitShape'
 import { MAX_KIT_CHARS } from './lib/kitFormat'
 import { compareVersions } from './lib/kitUpdate'
-import { END_MODES, endOfBuildText, featureTick, readRoadmap, roadmapChanges, roadmapProgress, roadmapUpdateText, rowFromRoadmap, withChanges } from './lib/roadmapFormat'
+import { END_MODES, earlierSketchText, endOfBuildText, featureTick, readRoadmap, withoutEarlierSketch, roadmapChanges, roadmapProgress, roadmapUpdateText, rowFromRoadmap, withChanges } from './lib/roadmapFormat'
 import LangStrip from './components/LangStrip'
 import { IconBack, IconCopy, IconFile, IconPaste } from './components/Icons'
 import { PhaseNotes } from './KitView'
 import { CopyRow, Sheet } from './CopySheets'
+import Sketches, { SketchTile } from './Sketch'
+import { copyText } from './lib/copy'
 import { noteDraft } from './lib/kits'
 
 // What the last update changed, at the top of the roadmap, until the next one.
@@ -24,7 +26,8 @@ function ChangeBand({ kit }) {
       {c.added.length > 0 && <p><b>{t('roadAdded')}</b> {names(c.added)}</p>}
       {c.renamed.length > 0 && <p><b>{t('roadRenamed')}</b> {c.renamed.map(x => (x.feature ? t('roadFeatureWord') + ' ' : '') + x.key + ' ' + x.title + (x.was ? ' (' + t('roadWas', { title: x.was }) + ')' : '')).join(' · ')}</p>}
       {c.removed.length > 0 && <p><b>{t('roadRemoved')}</b> {names(c.removed)}</p>}
-      {!c.added.length && !c.renamed.length && !c.removed.length && <p>{t('roadNoLineChange')}</p>}
+      {Array.isArray(raw.sketches) && raw.sketches.length > 0 && <p><b>{t('roadSketchesChanged')}</b> {raw.sketches.map(k => k === '' ? t('roadSketchRoadmap') : t('roadFeatureWord') + ' ' + k).join(' · ')}</p>}
+      {!c.added.length && !c.renamed.length && !c.removed.length && !(Array.isArray(raw.sketches) && raw.sketches.length) && <p>{t('roadNoLineChange')}</p>}
     </div>
   )
 }
@@ -48,7 +51,7 @@ function UpdateSheet({ kit, onClose }) {
     return Object.prototype.hasOwnProperty.call(n, key) ? n[key] : ''
   })
   const getText = useCallback(() => text, [text])
-  const locked = saved || busyId !== null || busy
+  const locked = saved || busyId !== null || busy || !!kit.content.sketches_left_out
 
   function take(raw) {
     setFound(null)
@@ -91,9 +94,10 @@ function UpdateSheet({ kit, onClose }) {
   async function onUpdate() {
     if (!found) return
     if (!fits(found.rm)) { setFound(null); return }
+    const row = rowFromRoadmap(withChanges(found.rm, kit.content))
+    if (JSON.stringify(row.content).length > MAX_KIT_CHARS) { setFound(null); setProblem({ error: 'errRoadTooBig' }); return }
     setBusy(true)
     setTried(true)
-    const row = rowFromRoadmap(withChanges(found.rm, kit.content))
     if (!row.source && kit.source) row.source = kit.source
     const ok = await updateKit(kit, row)
     setBusy(false)
@@ -103,8 +107,12 @@ function UpdateSheet({ kit, onClose }) {
   return (
     <Sheet id="rupdate-title" title={t('roadUpdateTitle')} body={t('roadUpdateBody')} onClose={onClose} hold={busy}>
       <p className="rsheet__step">{t('roadUpdateStep1')}</p>
-      <pre className="copybox copybox--short">{text}</pre>
-      <CopyRow key={text} getText={getText} onClose={onClose} />
+      {kit.content.sketches_left_out
+        ? <p className="note note--red" role="alert">{t('roadSketchesOffline')}</p>
+        : <>
+          <pre className="copybox copybox--short">{text}</pre>
+          <CopyRow key={text} getText={getText} onClose={onClose} />
+        </>}
       <p className="rsheet__step">{t('roadUpdateStep2')}</p>
       <div className="way__row">
         <button type="button" className="btn btn--navy" disabled={locked} onClick={onPaste}><IconPaste size={18} /> {t('roadImportText')}</button>
@@ -134,6 +142,55 @@ function UpdateSheet({ kit, onClose }) {
         </div>
       )}
     </Sheet>
+  )
+}
+
+// Earlier sketches (Step 11): what an update replaced, folded away at the
+// place it lived until I delete it. Copy hands one back to the conversation.
+function EarlierSketches({ kit, place, orphans = false }) {
+  const { t } = useLang()
+  const { saved, busyId, updateKit } = useKits()
+  const [asking, setAsking] = useState(null)
+  const [copied, setCopied] = useState(null)
+  const [open, setOpen] = useState(false)
+  const rm = kit.content
+  const keys = new Set(partsOf(rm.features).map(f => f.key))
+  const list = partsOf(rm.sketch_history).filter(h => h && typeof h.html === 'string' && (h.place === place || (orphans && h.place !== '' && !keys.has(h.place))))
+  if (!list.length) return null
+  const locked = saved || busyId !== null || rm.sketches_left_out
+  async function onDelete(h) {
+    const row = rowFromRoadmap(withoutEarlierSketch(rm, h.id))
+    if (!row.source && kit.source) row.source = kit.source
+    row.keep_date = true // not a change to the roadmap itself
+    const ok = await updateKit(kit, row)
+    if (ok) setAsking(null)
+  }
+  async function onCopy(h) {
+    setCopied((await copyText(earlierSketchText(rm, h, t('roadFeatureWord')))) ? h.id : 'fail:' + h.id)
+  }
+  return (
+    <details className="rskh" onToggle={(e) => setOpen(e.currentTarget.open)}>
+      <summary>{t('sketchEarlier', { n: list.length })}</summary>
+      {open && list.map(h => (
+        <div key={h.id} className="rskh__item">
+          <SketchTile sketch={h} note={(h.place !== place ? t('roadFeatureWord') + ' ' + h.place + ' · ' : '') + 'v' + h.from} />
+          {asking === h.id ? (
+            <div className="rskh__row">
+              <span className="rskh__ask">{t('sketchDeleteAsk')}</span>
+              <button type="button" className="btn btn--cream" onClick={() => setAsking(null)}>{t('cancel')}</button>
+              <button type="button" className="btn btn--red" disabled={locked} onClick={() => onDelete(h)}>{t('del')}</button>
+            </div>
+          ) : (
+            <div className="rskh__row">
+              <button type="button" className="btn btn--line" onClick={() => onCopy(h)}><IconCopy size={16} /> {t('sketchCopyBack')}</button>
+              <button type="button" className="btn btn--line" disabled={locked} onClick={() => setAsking(h.id)}>{t('del')}</button>
+            </div>
+          )}
+          {copied === h.id && <p className="note note--green" role="status">{t('sketchCopied')}</p>}
+          {copied === 'fail:' + h.id && <p className="note note--red" role="alert">{t('copyFailed')}</p>}
+        </div>
+      ))}
+    </details>
   )
 }
 
@@ -201,6 +258,9 @@ export default function RoadmapView({ kit, onBack, onAbout, startUpdate = false,
           <p className="rhead__meta">{[rm.source && t('fromSource', { source: rm.source }), rm.origin].filter(Boolean).join(' · ')}</p>
           <p className="rhead__count">{t('roadCount', { a: p.featuresDone, b: p.features, c: p.buildsDone, d: p.builds })}</p>
         </section>
+        {rm.sketches_left_out && <p className="note" role="status">{t('roadSketchesLeftOut')}</p>}
+        <Sketches list={rm.sketches} label={t('sketchesRoadmap')} />
+        <EarlierSketches kit={kit} place="" orphans />
         {features.map((f, slot) => {
           const optional = !!f.only_if
           if (!optional) number += 1
@@ -222,6 +282,7 @@ export default function RoadmapView({ kit, onBack, onAbout, startUpdate = false,
                   {counted.length > 0 && <span className="rfeat__count">{t('roadBuilds', { n: done, m: counted.length })}</span>}
                 </span>
               </label>
+              <div className="rsks--feat"><Sketches list={f.sketches} label={t('sketchesFeature', { n: label })} /><EarlierSketches kit={kit} place={f.key} /></div>
               {builds.map(b => (
                 <label key={b.key} className={'rbuild' + (b.only_if ? ' rbuild--opt' : '')}>
                   <input type="checkbox" className="rbox" checked={ticked.has(b.key)} onChange={() => toggleTick(kit.id, b.key)}

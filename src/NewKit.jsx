@@ -163,11 +163,13 @@ export default function NewKit({ roadmap = false, onBack, onAbout, onDone }) {
     if (!found) return
     if (found.roadmap) {
       const twin = twinOf(found.kit)
+      if (found.update && !twin) { setFound(null); setProblem({ error: 'errKitGone' }); return }
+      const turnedDown = twin ? versionProblem(found.kit, twin) : null
+      if (turnedDown) { setFound(null); setProblem(turnedDown); return }
+      if (twin?.content?.sketches_left_out) { setFound(null); setProblem({ error: 'roadSketchesOffline' }); return }
       const row = rowFromRoadmap(twin ? withChanges(found.kit, twin.content) : found.kit)
-      if (twin || found.update) {
-        if (!twin) { setFound(null); setProblem({ error: 'errKitGone' }); return }
-        const turnedDown = versionProblem(found.kit, twin)
-        if (turnedDown) { setFound(null); setProblem(turnedDown); return }
+      if (JSON.stringify(row.content).length > MAX_KIT_CHARS) { setFound(null); setProblem({ error: 'errRoadTooBig' }); return }
+      if (twin) {
         if (!row.source && twin.source) row.source = twin.source
         updating.current = { id: twin.id, version: row.kit_version }
         const ok = await updateKit(twin, row)

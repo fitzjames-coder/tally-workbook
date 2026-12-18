@@ -28,7 +28,17 @@ export { phaseKeys, countedKeys, progressOf, listOf, partsOf, groupName, sameGro
 // still reads, its pictures show again once there is a connection.
 const CACHE_MAX = 1500000
 // Web photos are only an address, so they stay; drawings and embedded images go.
-const withoutPictures = (kits) => kits.map(k => {
+// Roadmap sketches (Step 11) go the same way; Update then waits for a connection.
+const withoutSketches = (k) => {
+  const c = k.content
+  const has = Array.isArray(c.sketches) || Array.isArray(c.sketch_history) || (Array.isArray(c.features) && c.features.some(f => f && Array.isArray(f.sketches)))
+  if (!has) return k
+  const { sketches, sketch_history, ...rest } = c
+  const features = Array.isArray(c.features) ? c.features.map(f => { if (!f || !Array.isArray(f.sketches)) return f; const { sketches: x, ...fr } = f; return fr }) : c.features
+  return { ...k, content: { ...rest, features, sketches_left_out: true } }
+}
+const withoutPictures = (kits) => kits.map(k0 => {
+  const k = k0.content && typeof k0.content === 'object' && k0.content.format === 'tally-roadmap' ? withoutSketches(k0) : k0
   const pics = k.content && typeof k.content === 'object' ? k.content.pictures : null
   if (!pics || typeof pics !== 'object') return k
   const kept = Object.fromEntries(Object.entries(pics).filter(([, p]) => p && typeof p.url === 'string' && !p.svg && !p.data))
@@ -207,7 +217,9 @@ export async function insertKit(row, id = crypto.randomUUID()) {
 // again: holding the new version means an earlier try got through (its
 // answer was lost); anything else is said plainly.
 export async function replaceKit(id, row, fromVersion) {
-  const fields = { title: row.title, kit_version: row.kit_version, source: row.source, language: row.language, content: row.content, updated_at: new Date().toISOString() }
+  const fields = { title: row.title, kit_version: row.kit_version, source: row.source, language: row.language, content: row.content }
+  // keep_date: a housekeeping change (an earlier sketch deleted) that leaves the "updated" date alone.
+  if (!row.keep_date) fields.updated_at = new Date().toISOString()
   try {
     return await write(signal => supabase.from('workbook_kits').update(fields).eq('id', id).eq('kit_version', fromVersion)
       .select(KIT_COLUMNS).abortSignal(signal).single())

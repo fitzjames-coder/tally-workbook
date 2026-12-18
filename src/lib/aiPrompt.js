@@ -212,6 +212,7 @@ export function roadmapPrompt(lang) {
     `- language: two lower-case letters, "${code}". Never "de-DE" or "en-US".`,
     '- Titles: short, plain words, at most 200 characters.',
     '- "only_if": "wanted" marks a feature or build that is optional.',
+    '- sketches (optional): the layout sketches we drew in this conversation, so they stay with the roadmap. "sketches" on the roadmap for the whole layout, "sketches" on a feature for that feature: [{"title":"Home screen","html":"<!DOCTYPE html>..."}]. Each html is a complete page on its own: inline CSS with fixed colours, any images as data: addresses, nothing loaded from the web. At most 6 per place, the whole file under 1 MB.',
     '- No other fields, no comments in the JSON.',
     '',
     'UPDATES',

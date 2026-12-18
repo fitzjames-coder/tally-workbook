@@ -40,6 +40,7 @@ Every walk ends with a line `PROBLEMS: []` when nothing went wrong.
 | check_app20.js | Roadmap Update sheet and change band (Step 9b): copy text with ticks and notes, wrong or same version turned down, text and .md file updates, ticks kept, German. |
 | check_app21.js | Roadmap prompt card on New roadmap (Step 9c): copies the prompt, English and German, no overflow. |
 | check_app22.js | End of build sheet on an open roadmap (Step 10): three modes, copied text carries mode, ticks and notes, German, no overflow. |
+| check_app23.js | Roadmap sketches (Step 11): tiles on the roadmap and a feature, full view, locked frame (no parent access, nothing fetched, links inert), sketch rule in Update, change band, limit of 6. |
 | check_reader.mjs | The kit reader on good and broken kit text (bundle first, see its top lines) |
 | shot.js | Screenshots of a local HTML page at phone width |
 | make_icons.py | The placeholder home-screen icons |

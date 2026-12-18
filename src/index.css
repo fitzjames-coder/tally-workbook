@@ -637,3 +637,9 @@ a { color: var(--deep); }
 .rsheet__step { margin: 12px 0 6px; font-weight: 500; font-size: 0.9rem; }
 .copybox--short { max-height: 160px; overflow: auto; }
 .way--roadprompt { background: #ECEEF3; border-color: #1B3470; border-left: 7px solid #E8A33D; }
+.rupdate--end { border-color: var(--cream); color: var(--cream); margin-top: 0; }
+.rmodes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 4px 0 12px; }
+.rmode { min-height: 44px; border-radius: 10px; border: 1.5px solid var(--dark); background: #fff; color: var(--dark); font: inherit; font-size: 0.9rem; font-weight: 500; cursor: pointer; padding: 0 4px; }
+.rmode--completed.is-on { background: #2E7D4F; border-color: #2E7D4F; color: #F7EBDD; }
+.rmode--paused.is-on { background: #E8A33D; border-color: #E8A33D; color: #0D2049; }
+.rmode--abandoned.is-on { background: #B23A3A; border-color: #B23A3A; color: #F7EBDD; }

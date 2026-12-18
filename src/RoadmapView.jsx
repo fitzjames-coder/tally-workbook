@@ -4,7 +4,7 @@ import { useLang } from './lib/i18n'
 import { partsOf } from './lib/kitShape'
 import { MAX_KIT_CHARS } from './lib/kitFormat'
 import { compareVersions } from './lib/kitUpdate'
-import { featureTick, readRoadmap, roadmapChanges, roadmapProgress, roadmapUpdateText, rowFromRoadmap, withChanges } from './lib/roadmapFormat'
+import { END_MODES, endOfBuildText, featureTick, readRoadmap, roadmapChanges, roadmapProgress, roadmapUpdateText, rowFromRoadmap, withChanges } from './lib/roadmapFormat'
 import LangStrip from './components/LangStrip'
 import { IconBack, IconCopy, IconFile, IconPaste } from './components/Icons'
 import { PhaseNotes } from './KitView'
@@ -137,6 +137,33 @@ function UpdateSheet({ kit, onClose }) {
   )
 }
 
+// End of build (Step 10, Annex B): pick how the build ended, copy the
+// roadmap with ticks and notes, and the conversation draws the card.
+function EndSheet({ kit, onClose }) {
+  const { t } = useLang()
+  const [mode, setMode] = useState('completed')
+  const noteOf = (key) => {
+    const draft = noteDraft(kit.id, key)
+    if (draft !== null) return draft
+    const n = kit.notes || {}
+    return Object.prototype.hasOwnProperty.call(n, key) ? n[key] : ''
+  }
+  const text = endOfBuildText(kit, mode, noteOf)
+  const getText = useCallback(() => text, [text])
+  return (
+    <Sheet id="rend-title" title={t('roadEndTitle')} body={t('roadEndBody')} onClose={onClose}>
+      <div className="rmodes" role="group" aria-label={t('roadEndMode')}>
+        {END_MODES.map(m => (
+          <button key={m} type="button" aria-pressed={mode === m} data-v={m}
+            className={'rmode rmode--' + m + (mode === m ? ' is-on' : '')} onClick={() => setMode(m)}>{t('roadEnd_' + m)}</button>
+        ))}
+      </div>
+      <pre className="copybox copybox--short">{text}</pre>
+      <CopyRow key={text} getText={getText} onClose={onClose} />
+    </Sheet>
+  )
+}
+
 // One open roadmap (Step 9): the big features in build order, each with its
 // small builds. Ticks and notes work as in a kit and are kept the same way,
 // offline included. Ticking is by hand: roadmaps are not linked to kits.
@@ -147,6 +174,8 @@ export default function RoadmapView({ kit, onBack, onAbout, startUpdate = false,
   // The card's Update opens the sheet once; coming back from About must not reopen it.
   useEffect(() => { if (startUpdate && onUpdateShown) onUpdateShown() }, [])  // eslint-disable-line react-hooks/exhaustive-deps
   const closeUpdate = useCallback(() => setUpdating(false), [])
+  const [ending, setEnding] = useState(false)
+  const closeEnd = useCallback(() => setEnding(false), [])
   const rm = kit.content
   const ticked = new Set(kit.ticks || [])
   const p = roadmapProgress(kit)
@@ -208,8 +237,10 @@ export default function RoadmapView({ kit, onBack, onAbout, startUpdate = false,
           )
         })}
         <button type="button" className="rupdate" onClick={() => setUpdating(true)}><IconCopy size={18} /> {t('roadUpdate')}</button>
+        <button type="button" className="rupdate rupdate--end" onClick={() => setEnding(true)}><IconCopy size={18} /> {t('roadEnd')}</button>
       </main>
       {updating && <UpdateSheet kit={kit} onClose={closeUpdate} />}
+      {ending && <EndSheet kit={kit} onClose={closeEnd} />}
     </div>
   )
 }

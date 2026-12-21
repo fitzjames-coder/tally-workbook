@@ -40,10 +40,16 @@ export function compareVersions(a, b) {
 
 // The tickable lines of a big step, in order. `sig` is everything a line
 // says, so a changed command box or "only if" counts as a change too.
+// The database keeps a box's fields in its own order, so a box is compared
+// by its label and text, never by the order they were stored in (Step 12a).
+function boxSig(b) {
+  return b && typeof b === 'object' && !Array.isArray(b) ? [b.label ?? '', b.text ?? ''] : ['', String(b ?? '')]
+}
+
 function linesOf(phase) {
   const lines = partsOf(phase.steps).filter(s => isStr(s.key)).map(s => ({
     key: s.key, kind: 'step', text: String(s.text ?? ''),
-    sig: JSON.stringify([s.text ?? '', s.only_if ?? '', s.boxes ?? s.cmd ?? []]),
+    sig: JSON.stringify([s.text ?? '', s.only_if ?? '', [].concat(s.boxes ?? s.cmd ?? []).map(boxSig)]),
   }))
   const c = phase.checkpoint
   if (c && isStr(c.key)) lines.push({ key: c.key, kind: 'checkpoint', text: String(c.text ?? ''), sig: JSON.stringify([c.text ?? '', c.items ?? []]) })

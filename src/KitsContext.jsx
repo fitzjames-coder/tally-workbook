@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { forgetGroup, rememberGroups, renameRememberedGroup } from './lib/groupMemory'
-import { addProgress as sendProgress, deleteKit, insertKit, loadKits, moveKit, queueTick, rememberKits, renameGroupOnKits, replaceKit, setKitGroup, syncWaiting, waitingCount } from './lib/kits'
+import { addProgress as sendProgress, clearTicks, deleteKit, insertKit, loadKits, moveKit, queueTick, rememberKits, renameGroupOnKits, replaceKit, setKitContent, setKitGroup, syncWaiting, waitingCount } from './lib/kits'
 import { storedUserId } from './lib/session'
 
 // The account's kits, held once for the whole app: the list shows them and
@@ -160,7 +160,26 @@ export function KitsProvider({ children }) {
     return ok
   }, [act, load])
 
+  // Keep (Step 12): a kept kit can't be deleted until Keep is switched off.
+  const setKept = useCallback((kit, on) => {
+    const content = { ...kit.content }
+    if (on) content.kept = true; else delete content.kept
+    return act(kit.id, () => setKitContent(kit.id, content, kit.kit_version, kit.content), (all) => all.map(k => (k.id === kit.id ? { ...k, content } : k)))
+  }, [act])
+
+  // Start over (Step 12): the ticks go, the notes stay, and the kit
+  // remembers when this run started.
+  const startOver = useCallback(async (kit) => {
+    const content = { ...kit.content, last_run: new Date().toISOString() }
+    // The version-guarded write goes first, so a kit changed elsewhere keeps its ticks.
+    const ok = await act(kit.id, async () => { await setKitContent(kit.id, content, kit.kit_version, kit.content); await clearTicks(kit.id) },
+      (all) => all.map(k => (k.id === kit.id ? { ...k, ticks: [], content } : k)))
+    setWaiting(waitingCount())
+    return ok
+  }, [act])
+
   const remove = useCallback(async (kit) => {
+    if (kit?.content?.kept) { setNotice('errKept'); return false }
     const ok = await act(kit.id, () => deleteKit(kit.id), (all) => all.filter(k => k.id !== kit.id))
     setWaiting(waitingCount()) // its waiting ticks and notes went with it
     return ok
@@ -218,8 +237,8 @@ export function KitsProvider({ children }) {
 
   const value = useMemo(() => ({
     kits, state, saved, busyId, notice, waiting, recount, syncNo,
-    groupsNo, load, move, regroup, renameGroup, remove, addKit, addProgress, updateKit, toggleTick, noteSaved, lostConnection, clearNotice, flag, hasKit,
-  }), [kits, state, saved, busyId, notice, waiting, recount, syncNo, groupsNo, load, move, regroup, renameGroup, remove, addKit, addProgress, updateKit, toggleTick, noteSaved, lostConnection, clearNotice, flag, hasKit])
+    groupsNo, load, move, regroup, renameGroup, remove, setKept, startOver, addKit, addProgress, updateKit, toggleTick, noteSaved, lostConnection, clearNotice, flag, hasKit,
+  }), [kits, state, saved, busyId, notice, waiting, recount, syncNo, groupsNo, load, move, regroup, renameGroup, remove, setKept, startOver, addKit, addProgress, updateKit, toggleTick, noteSaved, lostConnection, clearNotice, flag, hasKit])
 
   return <KitsContext.Provider value={value}>{children}</KitsContext.Provider>
 }

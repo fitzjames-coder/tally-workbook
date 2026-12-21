@@ -5,7 +5,8 @@ import { countedKeys, dropNoteDraft, isUnreachable, keepNoteDraft, listOf, noteD
 import { SAMPLE_SOURCE } from './lib/sampleKit'
 import Rich from './lib/richText'
 import LangStrip from './components/LangStrip'
-import { IconAsk, IconBack, IconBot, IconCopy, IconFolder, IconShare } from './components/Icons'
+import { IconAsk, IconBack, IconBot, IconCopy, IconFolder, IconLock, IconShare } from './components/Icons'
+import { copyText } from './lib/copy'
 import { AskSheet, BotSheet, ExportSheet, ShareSheet } from './CopySheets'
 import { listenForAppend } from './lib/noteAppend'
 import Picture from './Picture'
@@ -263,7 +264,8 @@ function GonePhase({ kit, gone }) {
 //         "only if" big step, which can be ticked but counts nothing
 function Phase({ kit, phase, slot, number, count, off, onAsk, onBot }) {
   const { t } = useLang()
-  const { toggleTick } = useKits()
+  const { toggleTick, busyId } = useKits()
+  const clearing = busyId === kit.id // Start over (Step 12) or Keep is being saved: no ticks meanwhile
   const ticked = new Set(kit.ticks)
   const optional = number === null
   const counted = countedKeys(phase)
@@ -317,7 +319,7 @@ function Phase({ kit, phase, slot, number, count, off, onAsk, onBot }) {
           return (
             <div key={step.key} className="step">
               <label className="step__row">
-                <input type="checkbox" className={'tick' + (step.only_if ? ' tick--opt' : '')} checked={ticked.has(step.key)}
+                <input type="checkbox" className={'tick' + (step.only_if ? ' tick--opt' : '')} checked={ticked.has(step.key)} disabled={clearing}
                   onChange={() => toggleTick(kit.id, step.key)} />
                 <span className="chip">{step.key}</span>
                 <span className="step__text">
@@ -326,7 +328,7 @@ function Phase({ kit, phase, slot, number, count, off, onAsk, onBot }) {
                   <VersionTag kit={kit} lineKey={step.key} />
                 </span>
               </label>
-              {boxes.map((box, i) => <p key={i} className="cmd">{box.label && <b>{box.label}</b>}{' '}{box.text}</p>)}
+              {boxes.map((box, i) => <CmdBox key={i} box={box} />)}
               {step.picture && <Picture kit={kit} name={step.picture} />}
             </div>
           )
@@ -345,7 +347,7 @@ function Phase({ kit, phase, slot, number, count, off, onAsk, onBot }) {
         )}
         {phase.checkpoint && (
           <label className="band band--green">
-            <input type="checkbox" className="tick tick--light" checked={ticked.has(phase.checkpoint.key)}
+            <input type="checkbox" className="tick tick--light" checked={ticked.has(phase.checkpoint.key)} disabled={clearing}
               onChange={() => toggleTick(kit.id, phase.checkpoint.key)} />
             <span>
               <b>{t('checkpoint', { n: name })}</b>{' '}<Rich text={phase.checkpoint.text} />
@@ -384,6 +386,80 @@ function UpdateBand({ kit }) {
       <b>{date ? t('updatedBanner', { date, from: String(u.from ?? ''), to: u.to }) : t('versionStep', { from: String(u.from ?? ''), to: u.to })}</b>
       <span>{t('updateCounts', counts)}</span>
     </p>
+  )
+}
+
+// A dark box (Step 12): one tap copies exactly its text, for pasting
+// somewhere else, such as a terminal.
+function CmdBox({ box }) {
+  const { t } = useLang()
+  const [state, setState] = useState('idle') // idle | done | failed
+  const timer = useRef(null)
+  useEffect(() => () => clearTimeout(timer.current), [])
+  const text = typeof box.text === 'string' ? box.text : String(box.text ?? '')
+  async function onCopy() {
+    const ok = await copyText(text)
+    setState(ok ? 'done' : 'failed')
+    clearTimeout(timer.current)
+    timer.current = setTimeout(() => setState('idle'), 2500)
+  }
+  return (
+    <div className="cmd cmd--copy">
+      <p className="cmd__text">{box.label && <b>{box.label}</b>}{' '}{box.text}</p>
+      <button type="button" className={'cmd__copy' + (state === 'done' ? ' is-done' : '')} onClick={onCopy}
+        aria-label={t('cmdCopyAria', { what: box.label || text.slice(0, 40) })}>
+        <IconCopy size={16} /> <span>{state === 'done' ? t('cmdCopied') : state === 'failed' ? t('cmdCopyFailed') : t('cmdCopy')}</span>
+      </button>
+    </div>
+  )
+}
+
+// Keep and Start over (Step 12): a kept kit can't be deleted by accident
+// and starts each run with clean ticks; its notes stay.
+function KeepBar({ kit }) {
+  const { lang, t } = useLang()
+  const { saved, busyId, setKept, startOver } = useKits()
+  const [asking, setAsking] = useState(null) // null | 'start' | 'unkeep'
+  const kept = kit.content?.kept === true
+  const locked = saved || busyId !== null
+  const last = typeof kit.content?.last_run === 'string' && !Number.isNaN(Date.parse(kit.content.last_run)) ? new Date(kit.content.last_run) : null
+  const when = last ? last.toLocaleString(lang === 'de' ? 'de-DE' : 'en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : null
+  const ticks = (kit.ticks || []).length
+  if (!kept) {
+    return (
+      <div className="keep keep--off">
+        <p className="keep__text">{t('keepOffText')}</p>
+        <button type="button" className="btn btn--line keep__btn" disabled={locked} onClick={() => setKept(kit, true)}><IconLock size={16} /> {t('keepOn')}</button>
+      </div>
+    )
+  }
+  return (
+    <div className="keep">
+      <p className="keep__head"><IconLock size={16} /> <b>{t('keptTag')}</b> · {when ? t('lastRunAt', { when }) : t('neverRun')}</p>
+      {asking === 'start' ? (
+        <div className="keep__ask">
+          <p>{ticks === 0 ? t('startOverAskNone') : ticks === 1 ? t('startOverAskOne') : t('startOverAsk', { n: ticks })}</p>
+          <div className="keep__row">
+            <button type="button" className="btn btn--cream" onClick={() => setAsking(null)}>{t('cancel')}</button>
+            <button type="button" className="btn btn--amber" disabled={locked} onClick={async () => { if (await startOver(kit)) setAsking(null) }}>{t('startOver')}</button>
+          </div>
+        </div>
+      ) : asking === 'unkeep' ? (
+        <div className="keep__ask">
+          <p>{t('keepOffAsk')}</p>
+          <div className="keep__row">
+            <button type="button" className="btn btn--cream" onClick={() => setAsking(null)}>{t('cancel')}</button>
+            <button type="button" className="btn btn--navy" disabled={locked} onClick={async () => { if (await setKept(kit, false)) setAsking(null) }}>{t('keepOff')}</button>
+          </div>
+        </div>
+      ) : (
+        <div className="keep__row">
+          <button type="button" className="btn btn--amber" disabled={locked} onClick={() => setAsking('start')}>{t('startOver')}</button>
+          <button type="button" className="btn btn--line" disabled={locked} onClick={() => setAsking('unkeep')}>{t('keepOff')}</button>
+        </div>
+      )}
+      {saved && <p className="keep__off">{t('keepNeedsSignal')}</p>}
+    </div>
   )
 }
 
@@ -443,6 +519,7 @@ export default function KitView({ kit, onBack, onAbout, fromUpdate = false }) {
         {saved && <p className="note" role="status">{waiting ? t('offlineKitWaiting', { n: waiting }) : t('offlineKit')} <button type="button" className="note__btn" onClick={() => load(true)}>{t('retry')}</button></p>}
         {notice && <p className="note note--red" role="alert">{t(notice)}</p>}
         <UpdateBand kit={kit} />
+        <KeepBar kit={kit} />
         <KitHead kit={kit} />
         {phasesInOrder(kit.content, phases).map(item => {
           if (item.gone) return <GonePhase key={'gone-' + item.gone.key} kit={kit} gone={item.gone} />

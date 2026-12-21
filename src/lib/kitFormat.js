@@ -283,6 +283,10 @@ export function readKit(raw) {
 
     const pictures = readPictures(data.pictures)
     if (Object.keys(pictures).length) kit.pictures = pictures
+    // Step 12: a cover picture for the kit's front card, one of its own
+    // pictures by name, and "keep" for a permanent kit.
+    if (isKey(short(data.cover)) && kit.pictures && Object.prototype.hasOwnProperty.call(kit.pictures, short(data.cover))) kit.cover = short(data.cover)
+    if (data.keep === true) kit.kept = true
     const links = readLinks(data.links)
     if (links.length) kit.links = links
 

@@ -4,7 +4,8 @@ import { useKits } from './KitsContext'
 import { GROUP_MAX } from './lib/kitShape'
 import { LISTS, groupName, progressOf, sameGroupAs } from './lib/kits'
 import { SAMPLE_SOURCE } from './lib/sampleKit'
-import { IconArchive, IconCopy, IconEdit, IconFolder, IconPin, IconPlus, IconRestore, IconSort, IconTrash } from './components/Icons'
+import { IconArchive, IconCopy, IconEdit, IconFolder, IconLock, IconPin, IconPlus, IconRestore, IconSort, IconTrash } from './components/Icons'
+import { isWebPhoto, pictureSrc } from './lib/pictures'
 import { rememberedGroups } from './lib/groupMemory'
 import { isRoadmap, roadmapProgress } from './lib/roadmapFormat'
 
@@ -59,6 +60,19 @@ function RoadmapCard({ kit, busy, onOpen, onUpdate, onMove, onAskDelete }) {
   )
 }
 
+// Step 12: the kit's cover picture, small on the card's left. It came
+// inside the kit file and is only ever an <img>, as in the kit itself.
+function Cover({ kit }) {
+  const name = kit.content?.cover
+  const pics = kit.content?.pictures
+  const pic = typeof name === 'string' && pics && typeof pics === 'object' && Object.prototype.hasOwnProperty.call(pics, name) ? pics[name] : null
+  const src = useMemo(() => pictureSrc(pic), [pic])
+  const [broken, setBroken] = useState(null)
+  if (!src || broken === src) return null
+  return <img className="kit__cover" src={src} alt="" aria-hidden="true" loading="lazy" decoding="async"
+    referrerPolicy={isWebPhoto(pic) ? 'no-referrer' : undefined} onError={() => setBroken(src)} />
+}
+
 function KitCard({ kit, busy, onOpen, onMove, onGroup, onAskDelete }) {
   const { lang, t } = useLang()
   const p = progressOf(kit)
@@ -68,7 +82,10 @@ function KitCard({ kit, busy, onOpen, onMove, onGroup, onAskDelete }) {
   const updated = sameDay(when, new Date())
     ? t('updatedToday')
     : t('updatedOn', { date: when.toLocaleDateString(lang === 'de' ? 'de-DE' : 'en-GB') })
-  const meta = [status, source, updated].filter(Boolean).join(' · ')
+  const kept = kit.content?.kept === true
+  const lastRun = kept && typeof kit.content?.last_run === 'string' && !Number.isNaN(Date.parse(kit.content.last_run))
+    ? t('lastRun', { date: new Date(kit.content.last_run).toLocaleDateString(lang === 'de' ? 'de-DE' : 'en-GB') }) : null
+  const meta = [status, lastRun || source, lastRun ? null : updated].filter(Boolean).join(' · ')
   const checks = t('checksDone', { n: p.done, m: p.total })
   // The coloured edge says the same as the status words, at a glance:
   // red not started, amber under way, green done.
@@ -77,8 +94,11 @@ function KitCard({ kit, busy, onOpen, onMove, onGroup, onAskDelete }) {
   return (
     <article className={'kit kit--' + edge}>
       {/* The upper part of the card opens the kit. */}
-      <button type="button" className="kit__open" onClick={() => onOpen(kit)}>
+      <button type="button" className={'kit__open' + (kit.content?.cover ? ' kit__open--cover' : '')} onClick={() => onOpen(kit)}>
+        <Cover kit={kit} />
+        <span className="kit__main">
         <span className="kit__head">
+          {kept && <span className="kit__kept" title={t('keptTag')}><IconLock size={14} /><span className="sr-only">{t('keptTag')}</span></span>}
           <span className="kit__title">{kit.title}</span>
           <span className={'pill ' + (p.started ? 'pill--amber' : 'pill--grey')}>v{kit.kit_version}</span>
         </span>
@@ -91,6 +111,7 @@ function KitCard({ kit, busy, onOpen, onMove, onGroup, onAskDelete }) {
             <span className="kit__checks">{checks}</span>
           </>
         )}
+        </span>
       </button>
       <div className="kit__acts">
         {/* The group pill shares the bottom row, so the card keeps its height. */}
@@ -101,7 +122,9 @@ function KitCard({ kit, busy, onOpen, onMove, onGroup, onAskDelete }) {
         {kit.list === 'pinned' && <button type="button" className="act" disabled={busy} onClick={() => onMove(kit, 'active')}><IconPin size={16} /> {t('unpin')}</button>}
         {kit.list !== 'archived' && <button type="button" className="act" disabled={busy} onClick={() => onMove(kit, 'archived')}><IconArchive size={16} /> {t('archive')}</button>}
         {kit.list === 'archived' && <button type="button" className="act" disabled={busy} onClick={() => onMove(kit, 'active')}><IconRestore size={16} /> {t('restore')}</button>}
-        <button type="button" className="act act--red" disabled={busy} onClick={() => onAskDelete(kit)}><IconTrash size={16} /> {t('del')}</button>
+        {kept
+          ? <button type="button" className="act act--kept" onClick={() => onOpen(kit)} aria-label={t('keptOpenAria')}><IconLock size={16} /> {t('keptTag')}</button>
+          : <button type="button" className="act act--red" disabled={busy} onClick={() => onAskDelete(kit)}><IconTrash size={16} /> {t('del')}</button>}
       </div>
     </article>
   )
@@ -300,10 +323,12 @@ export default function KitList({ tab, onTab, onOpen, onUpdate }) {
   // much is done; kits that are equally far keep their newest-first order.
   const shown = useMemo(() => {
     const inTab = kits.filter(k => k.list === tab)
-    if (sort === 'newest') return inTab
+    // Kept kits (Step 12) come first in their list; the sort applies within each part.
+    const keptFirst = (list) => [...list.filter(k => k.content?.kept === true), ...list.filter(k => k.content?.kept !== true)]
+    if (sort === 'newest') return keptFirst(inTab)
     const share = new Map(inTab.map(k => [k.id, shareDone(k)]))
     const way = sort === 'least' ? 1 : -1
-    return [...inTab].sort((a, b) => way * (share.get(a.id) - share.get(b.id)))
+    return keptFirst([...inTab].sort((a, b) => way * (share.get(a.id) - share.get(b.id))))
   }, [kits, tab, sort])
 
   // Every group you have, in any list, for the "Move to a group" box.

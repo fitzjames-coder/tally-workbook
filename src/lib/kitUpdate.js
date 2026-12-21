@@ -147,6 +147,9 @@ export function updateKit(oldContent, kit, at = new Date().toISOString()) {
   const content = { ...kit }
   for (const f of APP_FIELDS) delete content[f]
   content.update = { from: String(oldContent?.version ?? ''), to: kit.version, at, added, changed, back }
+  // Step 12: a kept kit stays kept, and its last Start over is remembered.
+  if (oldContent?.kept === true) content.kept = true
+  if (typeof oldContent?.last_run === 'string') content.last_run = oldContent.last_run
   if (removed.length) content.removed = removed
   if (removedPhases.length) content.removed_phases = removedPhases
   return { content, counts: { removed: newlyRemoved, added: added.length, changed: changed.length + back.length } }

@@ -27,6 +27,8 @@ When this format changes, change that prompt with it.
 | `language` | yes | Two letters, normally `"en"` or `"de"`. A kit is never translated on its own. |
 | `source` | no | Who wrote it, for example `"Claude Chat"` or `"ChatGPT"`. Shown as "from …". The word `"sample"` belongs to the built-in sample and is dropped. |
 | `group` | no | The group the kit files itself into, up to 60 characters. If you already have a group of that name, whatever its capitals, the kit joins it. |
+| `cover` | no | The name of one of the kit's own `pictures`, shown small on the kit's card, like a logo. A name the kit doesn't hold is left out. |
+| `keep` | no | `true` for a permanent kit run again and again: it can't be deleted by accident, Start over clears its ticks for each run, and a newer version stays kept. |
 | `origin` | no | Where the kit was written, for example `"Claude Chat · project Cyberdeck build · TALLY Workbook build · 16 Dec 2026"`. Shown in the Ask Claude block, so a conversation can tell whether the kit came from it and point to the right one. |
 | `level` | no | `"simple"`, `"concise"` or `"detailed"`. |
 | `summary` | no | What the kit is for, one or two sentences. |

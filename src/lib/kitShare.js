@@ -19,8 +19,10 @@ export function shareFileName(kit) {
 export function kitFile(kit, noteOf) {
   const out = { format: KIT_FORMAT, format_version: KIT_FORMAT_VERSION }
   for (const [key, value] of Object.entries(kit.content || {})) {
-    if (!APP_FIELDS.includes(key) && key !== 'format' && key !== 'format_version' && key !== 'pictures_left_out') out[key] = value
+    if (!APP_FIELDS.includes(key) && key !== 'format' && key !== 'format_version' && key !== 'pictures_left_out' && key !== 'kept' && key !== 'last_run') out[key] = value
   }
+  // A kept kit (Step 12) arrives kept; when you last ran it stays with you.
+  if (kit.content?.kept === true) out.keep = true
   // Only ticks on lines the kit still has; a tick on a crossed-out line stays with you.
   const lines = new Set()
   for (const p of partsOf(kit.content?.phases)) {

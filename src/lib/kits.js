@@ -271,6 +271,37 @@ export async function deleteKit(id) {
   if (waiting.length) { for (const key of waiting) delete ops[key]; writeTicks(ops) }
 }
 
+// Step 12: a kit's own settings that are not its instructions (the Keep
+// mark, the last Start over). Only the kit's content changes, at the same
+// version; the "updated" date is left alone.
+export async function setKitContent(id, content, version, before = {}) {
+  try {
+    await write(signal => {
+      let q = supabase.from('workbook_kits').update({ content }).eq('id', id).eq('kit_version', version)
+      // Only over what this phone last saw: another phone's Keep or Start over is never undone.
+      q = before.kept === true ? q.eq('content->>kept', 'true') : q.is('content->kept', null)
+      q = typeof before.last_run === 'string' ? q.eq('content->>last_run', before.last_run) : q.is('content->last_run', null)
+      return q.select('id').abortSignal(signal).single()
+    })
+  } catch (err) {
+    if (err?.code !== 'PGRST116') throw err
+    const why = new Error('Kit changed meanwhile')
+    why.notice = 'errKeepStale'
+    throw why
+  }
+}
+
+// Start over (Step 12): every tick of the kit goes, here and on the server;
+// notes stay. Ticks still waiting on this phone for it are dropped too.
+export async function clearTicks(kitId) {
+  // A tick already on its way is let through first, so it can't land after the clear.
+  if (sending) await sending.then(() => {}, () => {})
+  const ops = readTicks()
+  const waiting = Object.keys(ops).filter(key => key.slice(0, key.indexOf('|')) === kitId)
+  if (waiting.length) { for (const key of waiting) delete ops[key]; writeTicks(ops) }
+  await write(signal => supabase.from('workbook_ticks').delete().eq('kit_id', kitId).abortSignal(signal))
+}
+
 // A tick is one row; removing the tick removes the row. Ticking a line
 // that is already ticked (from another device) is not an error. Neither
 // touches the kit's "updated" date: that belongs to its instructions.

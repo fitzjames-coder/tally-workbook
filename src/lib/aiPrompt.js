@@ -123,7 +123,7 @@ export function formatPrompt(level, lang = null, forBot = false, forDeposit = fa
     '- "title": shown on the card. "version": "1.0" for a new kit. ' + language,
     forDeposit ? `- "source": "${DEPOSIT_SOURCE}". "level": "${lv}". Also "origin": this conversation's project, name and today's date, for example "Cyberdeck build · Laser test corner · 17 Dec 2026".`
       : forBot ? `- "source": "${BOT_SOURCE}". "level": "${lv}".` : `- "source": "ChatGPT" (or your own name). "level": "${lv}".`,
-    '- Optional: "summary" (one or two sentences), "needs" (list of things to have ready), "notes" (list of assumptions), "watch" and "stop" (one warning each for the whole kit), "group" (a short name to file the kit under), "links" (list of {"label", "url"}, web addresses only).',
+    '- Optional: "summary" (one or two sentences), "needs" (list of things to have ready), "notes" (list of assumptions), "watch" and "stop" (one warning each for the whole kit), "group" (a short name to file the kit under), "links" (list of {"label", "url"}, web addresses only), "cover" (the name of one of the kit\'s own pictures, shown small on the kit\'s card, like a logo), "keep": true (only for a kit I will run again and again, such as a start-up checklist).',
     '- "phases": the big steps, in order, at least one.',
     '- Every field is one text unless it says list. "needs", "notes", "links", "steps", "boxes" and "items" are lists.',
     '',

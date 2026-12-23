@@ -12,6 +12,9 @@ import { isOpenBox } from './noteAppend'
 const DATA_TIMEOUT_MS = 8000
 const CACHE_KEY = 'workbook-kits-cache'
 const DRAFTS_KEY = 'workbook-note-drafts'
+// Working Conventions (Step 13) keep their own copy, so they never push the kits' copy past its size.
+const CONV_KEY = 'workbook-conventions-cache'
+const isConvRow = (k) => k?.content?.format === 'tally-conventions'
 const TICKS_KEY = 'workbook-tick-outbox'
 const KIT_COLUMNS = 'id,title,kit_version,source,language,list,group_name,content,updated_at'
 
@@ -46,9 +49,17 @@ const withoutPictures = (kits) => kits.map(k0 => {
   // The mark tells Share that this copy is missing pictures; it never leaves the phone.
   return { ...k, content: { ...k.content, pictures: Object.keys(kept).length ? kept : undefined, pictures_left_out: true } }
 })
-function saveCache(kits) {
+function saveCache(all) {
   const owner = storedUserId()
   if (!owner) return // locked meanwhile: keep nothing
+  const kits = all.filter(k => !isConvRow(k))
+  const conv = all.filter(isConvRow)
+  try {
+    if (conv.length) localStorage.setItem(CONV_KEY, JSON.stringify({ owner, rows: conv }))
+    else localStorage.removeItem(CONV_KEY)
+  } catch {
+    try { localStorage.removeItem(CONV_KEY) } catch { /* storage blocked */ }
+  }
   try {
     let text = JSON.stringify({ owner, kits })
     if (text.length > CACHE_MAX) text = JSON.stringify({ owner, kits: withoutPictures(kits) })
@@ -62,12 +73,19 @@ function readCache() {
   try {
     const saved = JSON.parse(localStorage.getItem(CACHE_KEY) || 'null')
     const owner = storedUserId()
-    return saved && owner && saved.owner === owner && Array.isArray(saved.kits) ? saved.kits : null
+    if (!(saved && owner && saved.owner === owner && Array.isArray(saved.kits))) return null
+    let conv = []
+    try {
+      const c = JSON.parse(localStorage.getItem(CONV_KEY) || 'null')
+      if (c && c.owner === owner && Array.isArray(c.rows)) conv = c.rows
+    } catch { conv = [] }
+    return [...saved.kits.filter(k => !isConvRow(k)), ...conv]
   } catch { return null }
 }
 export function clearKitCache() {
   try {
     localStorage.removeItem(CACHE_KEY)
+    localStorage.removeItem(CONV_KEY)
     localStorage.removeItem(DRAFTS_KEY)
     localStorage.removeItem(TICKS_KEY)
   } catch { /* storage blocked */ }

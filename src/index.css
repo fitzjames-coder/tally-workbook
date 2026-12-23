@@ -691,3 +691,24 @@ a { color: var(--deep); }
 .cmd__copy { flex: none; display: inline-flex; align-items: center; gap: 4px; min-height: 36px; padding: 0 10px; border-radius: 6px; border: 1px solid var(--amber); background: transparent; color: var(--amber); font-family: -apple-system, 'Helvetica Neue', Arial, sans-serif; font-size: 0.78rem; font-weight: 500; cursor: pointer; }
 .cmd__copy.is-done { background: var(--amber); color: var(--dark); }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+
+/* Working Conventions (Step 13): the golden standard, so the one filled
+   card on New kit, solid TALLY amber with an amber glow. Navy on amber. */
+.way--conv { background: linear-gradient(180deg, #F6B04A 0%, #F09A1F 100%); border: 2px solid #C97A0E; border-radius: 12px; color: var(--dark);
+  box-shadow: 0 10px 24px rgba(240, 154, 31, 0.55), 0 2px 0 #C97A0E; margin: 18px 0 22px; }
+.conv__title { margin: 0; text-align: center; font-size: 1.12rem; font-weight: 700; letter-spacing: 0.02em; color: var(--dark); }
+.conv__body { margin: 2px 0 10px; text-align: center; font-size: 0.84rem; color: var(--dark); }
+.conv__files { margin: 0 0 10px; padding: 8px 10px; border-radius: 8px; background: var(--paper); font-size: 0.84rem; }
+.conv__count { margin: 0; font-weight: 600; }
+.conv__name { margin: 0; color: var(--navy); overflow-wrap: anywhere; }
+.conv__empty { color: var(--navy); }
+.way--conv .way__row { margin: 0; }
+.way--conv .btn--navy { background: var(--dark); color: var(--cream); flex: 1; }
+.way--conv .btn--navy:disabled { opacity: 0.6; }
+.conv__upload { display: block; width: 100%; min-height: 44px; margin: 6px 0 0; padding: 0; border: 0; background: transparent;
+  color: var(--dark); font: inherit; font-size: 0.86rem; text-decoration: underline; cursor: pointer; }
+.conv__upload:disabled { opacity: 0.55; text-decoration: none; cursor: default; }
+.conv__first { margin: 0; }
+.conv__hint { margin: 6px 0 0; text-align: center; font-size: 0.8rem; color: var(--dark); }
+.way--conv .note { margin: 10px 0 0; }
+.conv__file { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }

@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { forgetGroup, rememberGroups, renameRememberedGroup } from './lib/groupMemory'
 import { addProgress as sendProgress, clearTicks, deleteKit, insertKit, loadKits, moveKit, queueTick, rememberKits, renameGroupOnKits, replaceKit, setKitContent, setKitGroup, syncWaiting, waitingCount } from './lib/kits'
 import { storedUserId } from './lib/session'
+import { conventionsRow, isConventions } from './lib/conventions'
 
 // The account's kits, held once for the whole app: the list shows them and
 // an open kit ticks and notes on the same copy, so both always agree.
@@ -27,19 +28,31 @@ export function KitsProvider({ children }) {
   const [groupsNo, setGroupsNo] = useState(0) // counts changes to the group names kept on the phone
   // Every group the kits carry is kept on the phone too, so it stays on
   // offer after its last kit leaves it (4g).
-  const show = useCallback((next) => { latest.current = next; rememberGroups(next.map(k => k.group_name)); setKits(next) }, [])
-  const keep = useCallback((next) => { show(next); rememberKits(next) }, [show])
+  // Working Conventions (Step 13) ride in the same table as one row, but
+  // never in the kit or roadmap lists: they are held apart here. Only a
+  // load from the server or the phone's copy says what they are.
+  const [conventions, setConventions] = useState(null)
+  const convRef = useRef(null)
+  const convNo = useRef(0) // counts uploads on this phone: a load that began before one never brings back the old files
+  const setConv = useCallback((row) => { convRef.current = row; setConventions(row) }, [])
+  const show = useCallback((next, fromLoad = false) => {
+    if (fromLoad) setConv(next.find(isConventions) || null) // newest first, so the newest upload
+    const list = next.filter(k => !isConventions(k))
+    latest.current = list; rememberGroups(list.map(k => k.group_name)); setKits(list)
+  }, [setConv])
+  const keep = useCallback((next) => { show(next); rememberKits(convRef.current ? [...latest.current, convRef.current] : latest.current) }, [show])
   const setOffline = useCallback((value) => { offline.current = value; setSaved(value) }, [])
 
   // quiet: re-read without swapping the screen for "Loading…", and keep
   // what is on screen if the re-read fails. Never rejects.
   const load = useCallback(async (quiet = false) => {
     const mine = ++loadNo.current
+    const convAt = convNo.current
     if (!quiet) { setState('loading'); setNotice(null) }
     try {
       const { kits: list, saved: fromDevice } = await loadKits()
       if (loadNo.current !== mine) return
-      show(list)
+      show(list, convNo.current === convAt)
       // Back online with nothing waiting: the band goes. With something
       // waiting it stays until the sender has got it all through, so a
       // connection whose writes still fail doesn't flicker on and off.
@@ -229,6 +242,39 @@ export function KitsProvider({ children }) {
     keep(latest.current.map(k => (k.id !== kitId ? k : { ...k, notes: { ...k.notes, [phaseKey]: body } })))
   }, [keep])
 
+  // A new upload of the conventions files replaces the old one. The row id
+  // is made once, so a first upload sent twice after a lost answer is
+  // still one row. Answers null when it worked, or the key of what went
+  // wrong, which the card shows itself.
+  const convId = useRef(null)
+  const saveConventions = useCallback(async (files) => {
+    const before = convRef.current
+    const row = conventionsRow(files, before)
+    setNotice(null)
+    setBusyId('conventions')
+    try {
+      let saved
+      if (before) saved = await replaceKit(before.id, row, before.kit_version)
+      else {
+        if (!convId.current) convId.current = crypto.randomUUID()
+        saved = await insertKit(row, convId.current)
+        // A retry after a lost answer: the row is there, but maybe with the
+        // files of the earlier try. Then these files go over it.
+        if (saved?.content?.uploaded_at !== row.content.uploaded_at) saved = await replaceKit(saved.id, conventionsRow(files, saved), saved.kit_version)
+        convId.current = null
+      }
+      convNo.current += 1
+      setConv(saved)
+      rememberKits([...latest.current, saved])
+      return null
+    } catch (err) {
+      await load(true) // show what the server really holds
+      return err?.notice === 'errKitStale' ? 'convStale' : err?.notice === 'errKitGone' ? 'convGone' : 'errSave'
+    } finally {
+      setBusyId(null)
+    }
+  }, [load, setConv])
+
   const lostConnection = useCallback(() => setOffline(true), [setOffline])
   const recount = useCallback(() => setWaiting(waitingCount()), [])
   const clearNotice = useCallback(() => setNotice(null), [])
@@ -236,9 +282,9 @@ export function KitsProvider({ children }) {
   const hasKit = useCallback((id) => latest.current.some(k => k.id === id), [])
 
   const value = useMemo(() => ({
-    kits, state, saved, busyId, notice, waiting, recount, syncNo,
+    kits, state, saved, busyId, notice, waiting, recount, syncNo, conventions, saveConventions,
     groupsNo, load, move, regroup, renameGroup, remove, setKept, startOver, addKit, addProgress, updateKit, toggleTick, noteSaved, lostConnection, clearNotice, flag, hasKit,
-  }), [kits, state, saved, busyId, notice, waiting, recount, syncNo, groupsNo, load, move, regroup, renameGroup, remove, setKept, startOver, addKit, addProgress, updateKit, toggleTick, noteSaved, lostConnection, clearNotice, flag, hasKit])
+  }), [kits, state, saved, busyId, notice, waiting, recount, syncNo, conventions, saveConventions, groupsNo, load, move, regroup, renameGroup, remove, setKept, startOver, addKit, addProgress, updateKit, toggleTick, noteSaved, lostConnection, clearNotice, flag, hasKit])
 
   return <KitsContext.Provider value={value}>{children}</KitsContext.Provider>
 }

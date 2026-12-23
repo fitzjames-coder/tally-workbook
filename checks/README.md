@@ -43,6 +43,7 @@ Every walk ends with a line `PROBLEMS: []` when nothing went wrong.
 | check_app23.js | Roadmap sketches (Step 11): tiles on the roadmap and a feature, full view, locked frame (no parent access, nothing fetched, links inert), sketch rule in Update, change band, limit of 6. |
 | check_app24.js | Full sketch view (Step 11a): close bar and Close button stay in view even with a phone-tall frame, jump links scroll inside the sketch, outside links do nothing. |
 | check_app25.js | Permanent kits (Step 12): Keep from the kit file, lock and cover on the card, no Delete while kept, Start over clears ticks and keeps notes, a newer version stays kept, copy on dark boxes, German. |
+| check_app26.js | Working Conventions (Step 13): upload two files, copy with the skip note, download each file, replace with a newer file, refuse a non-text file, another device replaced them meanwhile, never in the Kits or Roadmap lists, offline copy, German. |
 | check_reader.mjs | The kit reader on good and broken kit text (bundle first, see its top lines) |
 | shot.js | Screenshots of a local HTML page at phone width |
 | make_icons.py | The placeholder home-screen icons |

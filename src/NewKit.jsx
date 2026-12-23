@@ -9,6 +9,7 @@ import { BOT_SOURCE, DRIFT, HEADS_UP, LANGS, LEVELS, PROMPT_MARK, formatPrompt, 
 import { askBot } from './lib/bot'
 import { isRoadmap, looksLikeRoadmap, readRoadmap, rowFromRoadmap, withChanges } from './lib/roadmapFormat'
 import { copyText } from './lib/copy'
+import { conventionFiles, conventionsText, readChosenFiles, saveConventionFiles } from './lib/conventions'
 import LangStrip from './components/LangStrip'
 import { IconBack, IconBot, IconCopy, IconFile, IconImport, IconPaste } from './components/Icons'
 
@@ -291,6 +292,8 @@ export default function NewKit({ roadmap = false, onBack, onAbout, onDone }) {
 
         <HeadsUp />
 
+        <Conventions />
+
         <Drift />
         </>}
 
@@ -439,6 +442,71 @@ function HeadsUp() {
       <button type="button" className="btn btn--line way__wide" onClick={onCopy}>{t('headsCopy')}</button>
       {state === 'done' && <p className="note note--green" role="status">{t('headsCopied')}</p>}
       {state === 'failed' && <p className="note note--red" role="alert">{t('aiCopyFailed')}</p>}
+    </section>
+  )
+}
+
+// Working Conventions (Step 13): the home of Fitz's conventions files.
+// Download saves them to this device, for a project; Copy puts their full
+// text on the clipboard, for a chat outside any project; Upload replaces
+// them with newer files. Copy and Download work offline from the phone's copy.
+function Conventions() {
+  const { lang, t } = useLang()
+  const { conventions, saveConventions, saved, busyId, state } = useKits()
+  const files = conventionFiles(conventions)
+  const picker = useRef(null)
+  const [msg, setMsg] = useState(null) // { tone: 'green' | 'red', key, vars }
+  const busy = busyId === 'conventions'
+  const canUpload = !saved && busyId === null && state === 'ready'
+  const when = conventions?.content?.uploaded_at ? new Date(conventions.content.uploaded_at) : null
+  const date = when && !Number.isNaN(when.getTime())
+    ? when.toLocaleDateString(lang === 'de' ? 'de-DE' : 'en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : ''
+
+  function onCopy() {
+    // Nothing is awaited before the copy: the phone allows it only during the tap.
+    copyText(conventionsText(files)).then(ok => setMsg(ok ? { tone: 'green', key: 'convCopied' } : { tone: 'red', key: 'aiCopyFailed' }))
+  }
+  async function onDownload() {
+    const r = await saveConventionFiles(files)
+    setMsg(r === 'failed' ? { tone: 'red', key: 'convSaveFailed' } : r === 'cancelled' ? null : { tone: 'green', key: r === 'shared' ? 'convShared' : 'convSaved' })
+  }
+  async function onFile(e) {
+    const chosen = e.target.files
+    setMsg(null)
+    const r = await readChosenFiles(chosen)
+    e.target.value = '' // the same file can be chosen again
+    if (r.error) { setMsg({ tone: 'red', key: r.error, vars: { name: r.name || '' } }); return }
+    const err = await saveConventions(r.files)
+    setMsg(err ? { tone: 'red', key: err } : { tone: 'green', key: r.files.length === 1 ? 'convUploadedOne' : 'convUploaded', vars: { count: r.files.length } })
+  }
+
+  return (
+    <section className="card way way--conv" aria-labelledby="conv-title">
+      <h2 className="conv__title" id="conv-title">{t('convTitle')}</h2>
+      <p className="conv__body">{t('convBody')}</p>
+      {files.length > 0 ? (
+        <div className="conv__files">
+          <p className="conv__count">{t(files.length === 1 ? 'convFilesOne' : 'convFiles', { count: files.length, date })}</p>
+          {files.map(f => <p className="conv__name" key={f.name}>{f.name}</p>)}
+        </div>
+      ) : (
+        <p className="conv__files conv__empty">{t(state === 'ready' || saved ? 'convNoneYet' : 'loading')}</p>
+      )}
+      {files.length > 0 && (
+        <div className="way__row">
+          <button type="button" className="btn btn--navy conv__btn" disabled={busy} onClick={onDownload}>{t('convDownload')}</button>
+          <button type="button" className="btn btn--navy conv__btn" disabled={busy} onClick={onCopy}>{t('convCopy')}</button>
+        </div>
+      )}
+      <button type="button" className={files.length > 0 ? 'conv__upload' : 'btn btn--navy way__wide conv__first'} disabled={!canUpload}
+        onClick={() => { setMsg(null); picker.current?.click() }}>
+        {busy ? t('convUploading') : t(files.length > 0 ? 'convUploadNew' : 'convUploadFirst')}
+      </button>
+      {/* Opened by the button above; kept out of the way of keyboards and screen readers. */}
+      <input ref={picker} type="file" multiple className="conv__file" accept=".md,.markdown,.txt,text/markdown,text/plain"
+        aria-hidden="true" tabIndex={-1} onChange={onFile} />
+      {saved && <p className="conv__hint">{t('convNeedsSignal')}</p>}
+      {msg && <p className={'note note--' + msg.tone} role={msg.tone === 'red' ? 'alert' : 'status'}>{t(msg.key, msg.vars)}</p>}
     </section>
   )
 }

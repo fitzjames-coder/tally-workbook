@@ -9,6 +9,8 @@ import { BOT_SOURCE, DRIFT, HEADS_UP, LANGS, LEVELS, PROMPT_MARK, formatPrompt, 
 import { askBot } from './lib/bot'
 import { isRoadmap, looksLikeRoadmap, readRoadmap, rowFromRoadmap, withChanges } from './lib/roadmapFormat'
 import { copyText } from './lib/copy'
+import { MAX_DETAIL, MAX_NAME, MAX_TOOLS, cleanTool, readOff, toolsOf, toolsText, writeOff } from './lib/tools'
+import { storedUserId } from './lib/session'
 import { MAX_FILES as MAX_CONV_FILES, conventionFiles, conventionsText, readChosenFiles, saveConventionFiles, withAdded, withRemoved, withReplaced } from './lib/conventions'
 import LangStrip from './components/LangStrip'
 import { IconBack, IconBot, IconCopy, IconFile, IconImport, IconPaste } from './components/Icons'
@@ -295,6 +297,8 @@ export default function NewKit({ roadmap = false, onBack, onAbout, onDone }) {
         <Conventions />
 
         <Drift />
+
+        <Tools />
         </>}
 
       </main>
@@ -571,6 +575,131 @@ function Conventions() {
         aria-hidden="true" tabIndex={-1} onChange={onSwap} />
       {saved && <p className="conv__hint">{t('convNeedsSignal')}</p>}
       {armed && <p className="sr-only" role="status">{t('convRemoveAgainAria', { name: armed.name })}</p>}
+      {msg && <p className={'note note--' + msg.tone} role={msg.tone === 'red' ? 'alert' : 'status'}>{t(msg.key, msg.vars)}</p>}
+    </section>
+  )
+}
+
+// Available Tools (Step 14): the tools and machines Fitz owns, at the bottom
+// of New kit. Each has a tick, kept on this phone; Copy sends only the
+// ticked ones, with a note in front. Add, Edit and Remove change the list
+// on every device. Copy works offline from the phone's copy.
+function Tools() {
+  const { t } = useLang()
+  const { toolsRow, saveTools, saved, busyId, state } = useKits()
+  const tools = toolsOf(toolsRow)
+  const version = toolsRow?.kit_version ?? null
+  const owner = storedUserId()
+  const [off, setOff] = useState(() => readOff(owner))
+  const [editing, setEditing] = useState(null) // { id (null for a new tool), name, detail, version }
+  const [armed, setArmed] = useState(false)    // Remove in the open form waits for its second tap
+  const [msg, setMsg] = useState(null)
+  const busy = busyId === 'tools'
+  const canChange = !saved && busyId === null && state === 'ready'
+  const ticked = tools.filter(x => !off.includes(x.id))
+  useEffect(() => { if (!armed) return undefined; const o = setTimeout(() => setArmed(false), 4000); return () => clearTimeout(o) }, [armed])
+  // The list changed (here or on another device): an open form no longer fits it.
+  useEffect(() => { setEditing(e => (e && e.version !== version ? null : e)); setArmed(false) }, [version])
+
+  function setTicks(change) { setOff(prev => { const next = typeof change === 'function' ? change(prev) : change; writeOff(owner, next); return next }) }
+  function toggle(id) { setMsg(null); setTicks(prev => (prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id])) }
+  function all() { setMsg(null); setTicks(ticked.length === tools.length ? tools.map(x => x.id) : []) }
+  function onCopy() {
+    copyText(toolsText(ticked)).then(ok => setMsg(ok ? { tone: 'green', key: ticked.length === 1 ? 'toolsCopiedOne' : 'toolsCopied', vars: { count: ticked.length } } : { tone: 'red', key: 'aiCopyFailed' }))
+  }
+  function open(tool) { setMsg(null); setArmed(false); setEditing(tool ? { id: tool.id, name: tool.name, detail: tool.detail, version } : { id: null, name: '', detail: '', version }) }
+  async function onSave(e) {
+    e.preventDefault()
+    const c = cleanTool(editing.name, editing.detail)
+    if (c.error) { setMsg({ tone: 'red', key: c.error }); return }
+    const taken = tools.some(x => x.id !== editing.id && x.name.toLowerCase() === c.name.toLowerCase())
+    if (taken) { setMsg({ tone: 'red', key: 'toolsTaken', vars: { name: c.name } }); return }
+    let next
+    if (editing.id) {
+      if (!tools.some(x => x.id === editing.id)) { setMsg({ tone: 'red', key: 'toolsStale' }); setEditing(null); return }
+      next = tools.map(x => (x.id === editing.id ? { ...x, ...c } : x))
+    } else {
+      if (tools.length >= MAX_TOOLS) { setMsg({ tone: 'red', key: 'toolsTooMany' }); return }
+      next = [...tools, { id: crypto.randomUUID(), ...c }]
+    }
+    const err = await saveTools(next, editing.version)
+    if (err) { setMsg({ tone: 'red', key: err }); if (err !== 'errSave') setEditing(null); return }
+    setMsg({ tone: 'green', key: editing.id ? 'toolsChanged' : 'toolsAdded', vars: { name: c.name } })
+    setEditing(null)
+  }
+  async function onRemove() {
+    if (!armed) { setArmed(true); return }
+    setArmed(false)
+    const gone = tools.find(x => x.id === editing.id)
+    if (!gone) { setEditing(null); return }
+    const err = await saveTools(tools.filter(x => x.id !== editing.id), editing.version)
+    if (err) { setMsg({ tone: 'red', key: err }); if (err !== 'errSave') setEditing(null); return }
+    setTicks(prev => prev.filter(x => x !== gone.id))
+    setMsg({ tone: 'green', key: 'toolsRemoved', vars: { name: gone.name } })
+    setEditing(null)
+  }
+
+  const form = (
+    <form className="tools__form" onSubmit={onSave}>
+      <label className="tools__label">{t('toolsName')}
+        <input className="tools__input" value={editing?.name || ''} maxLength={MAX_NAME} autoFocus
+          onChange={e => setEditing(v => ({ ...v, name: e.target.value }))} placeholder={t('toolsNameHint')} />
+      </label>
+      <label className="tools__label">{t('toolsDetail')}
+        <input className="tools__input" value={editing?.detail || ''} maxLength={MAX_DETAIL}
+          onChange={e => setEditing(v => ({ ...v, detail: e.target.value }))} placeholder={t('toolsDetailHint')} />
+      </label>
+      <div className="way__row tools__formrow">
+        <button type="button" className="btn btn--line" disabled={busy} onClick={() => { setEditing(null); setArmed(false) }}>{t('cancel')}</button>
+        <button type="submit" className="btn btn--navy" disabled={busy || !canChange}>{busy ? t('noteSaving') : t('toolsSave')}</button>
+      </div>
+      {editing?.id && (
+        <button type="button" className={'tools__remove' + (armed ? ' tools__remove--armed' : '')} disabled={busy || !canChange} onClick={onRemove}>
+          {armed ? t('toolsRemoveAgain') : t('toolsRemove')}
+        </button>
+      )}
+    </form>
+  )
+
+  return (
+    <section className="card way way--tools" aria-labelledby="tools-title">
+      <h2 className="card__title" id="tools-title">{t('toolsTitle')}</h2>
+      <p className="card__meta">{t('toolsBody')}</p>
+      {tools.length > 0 ? (
+        <>
+          <div className="tools__head">
+            <span>{t('toolsTicked', { n: ticked.length, count: tools.length })}</span>
+            <button type="button" className="tools__all" onClick={all}>{ticked.length === tools.length ? t('toolsNone') : t('toolsAll')}</button>
+          </div>
+          <ul className="tools__list">
+            {tools.map(x => (
+              <li key={x.id} className="tools__item">
+                {editing?.id === x.id ? form : (
+                  <>
+                    <label className="tools__tick">
+                      <input type="checkbox" checked={!off.includes(x.id)} onChange={() => toggle(x.id)} />
+                      <span className="tools__text"><span className="tools__name">{x.name}</span>{x.detail && <span className="tools__detail">{x.detail}</span>}</span>
+                    </label>
+                    <button type="button" className="tools__edit" disabled={!canChange || editing !== null}
+                      aria-label={t('toolsEditAria', { name: x.name })} onClick={() => open(x)}>{t('toolsEdit')}</button>
+                  </>
+                )}
+              </li>
+            ))}
+          </ul>
+          <button type="button" className="btn btn--navy way__wide tools__copy" disabled={!ticked.length} onClick={onCopy}>
+            {ticked.length === 1 ? t('toolsCopyOne') : t('toolsCopy', { count: ticked.length })}
+          </button>
+        </>
+      ) : (
+        <p className="tools__empty">{t(state === 'ready' || saved ? 'toolsNoneYet' : 'loading')}</p>
+      )}
+      {editing && !editing.id ? form : (tools.length < MAX_TOOLS && (
+        <button type="button" className={tools.length ? 'conv__upload tools__add' : 'btn btn--navy way__wide'} disabled={!canChange || editing !== null} onClick={() => open(null)}>
+          {t('toolsAdd')}
+        </button>
+      ))}
+      {saved && <p className="conv__hint">{t('toolsNeedsSignal')}</p>}
       {msg && <p className={'note note--' + msg.tone} role={msg.tone === 'red' ? 'alert' : 'status'}>{t(msg.key, msg.vars)}</p>}
     </section>
   )

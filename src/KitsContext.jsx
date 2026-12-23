@@ -3,6 +3,14 @@ import { forgetGroup, rememberGroups, renameRememberedGroup } from './lib/groupM
 import { addProgress as sendProgress, clearTicks, deleteKit, insertKit, loadKits, moveKit, queueTick, rememberKits, renameGroupOnKits, replaceKit, setKitContent, setKitGroup, syncWaiting, waitingCount } from './lib/kits'
 import { storedUserId } from './lib/session'
 import { conventionsRow, isConventions } from './lib/conventions'
+import { isTools, toolsRow } from './lib/tools'
+
+// Side rows (Steps 13 and 14): kept in workbook_kits, never kits or roadmaps.
+const SIDES = {
+  conventions: { is: isConventions, makeRow: conventionsRow, stamp: 'uploaded_at', prefix: 'conv' },
+  tools: { is: isTools, makeRow: toolsRow, stamp: 'saved_at', prefix: 'tools' },
+}
+const isSide = (k) => isConventions(k) || isTools(k)
 
 // The account's kits, held once for the whole app: the list shows them and
 // an open kit ticks and notes on the same copy, so both always agree.
@@ -31,16 +39,20 @@ export function KitsProvider({ children }) {
   // Working Conventions (Step 13) ride in the same table as one row, but
   // never in the kit or roadmap lists: they are held apart here. Only a
   // load from the server or the phone's copy says what they are.
-  const [conventions, setConventions] = useState(null)
-  const convRef = useRef(null)
-  const convNo = useRef(0) // counts uploads on this phone: a load that began before one never brings back the old files
-  const setConv = useCallback((row) => { convRef.current = row; setConventions(row) }, [])
+  const [sides, setSides] = useState({ conventions: null, tools: null })
+  const sideRef = useRef({ conventions: null, tools: null })
+  const convNo = useRef(0) // counts side-row saves on this phone: a load that began before one never brings back the old copy
+  const setSide = useCallback((kind, row) => { sideRef.current = { ...sideRef.current, [kind]: row }; setSides(sideRef.current) }, [])
+  const sideRows = () => Object.values(sideRef.current).filter(Boolean)
   const show = useCallback((next, fromLoad = false) => {
-    if (fromLoad) setConv(next.find(isConventions) || null) // newest first, so the newest upload
-    const list = next.filter(k => !isConventions(k))
+    if (fromLoad) { // newest first, so the newest copy
+      sideRef.current = { conventions: next.find(isConventions) || null, tools: next.find(isTools) || null }
+      setSides(sideRef.current)
+    }
+    const list = next.filter(k => !isSide(k))
     latest.current = list; rememberGroups(list.map(k => k.group_name)); setKits(list)
-  }, [setConv])
-  const keep = useCallback((next) => { show(next); rememberKits(convRef.current ? [...latest.current, convRef.current] : latest.current) }, [show])
+  }, [])
+  const keep = useCallback((next) => { show(next); rememberKits([...latest.current, ...sideRows()]) }, [show])
   const setOffline = useCallback((value) => { offline.current = value; setSaved(value) }, [])
 
   // quiet: re-read without swapping the screen for "Loading…", and keep
@@ -242,41 +254,50 @@ export function KitsProvider({ children }) {
     keep(latest.current.map(k => (k.id !== kitId ? k : { ...k, notes: { ...k.notes, [phaseKey]: body } })))
   }, [keep])
 
-  // A new upload of the conventions files replaces the old one. The row id
-  // is made once, so a first upload sent twice after a lost answer is
-  // still one row. Answers null when it worked, or the key of what went
-  // wrong, which the card shows itself.
-  const convId = useRef(null)
-  // fromVersion: the version the card showed when the change began. If the
-  // files changed elsewhere since then, nothing is written.
-  const saveConventions = useCallback(async (files, fromVersion = null) => {
-    const before = convRef.current
-    if ((before?.kit_version ?? null) !== fromVersion) { await load(true); return 'convStale' }
-    const row = conventionsRow(files, before)
+  // A change to a side row (the conventions files, the tools list) writes
+  // the whole row again. Its id is made once, so a first save sent twice
+  // after a lost answer is still one row. fromVersion: the version the card
+  // showed when the change began; if it changed elsewhere since, nothing is
+  // written. Answers null when it worked, or the key of what went wrong,
+  // which the card shows itself.
+  const sideId = useRef({})
+  const saveSide = useCallback(async (kind, payload, fromVersion = null) => {
+    const side = SIDES[kind]
+    const before = sideRef.current[kind]
+    if ((before?.kit_version ?? null) !== fromVersion) { await load(true); return side.prefix + 'Stale' }
+    const row = side.makeRow(payload, before)
     setNotice(null)
-    setBusyId('conventions')
+    setBusyId(kind)
     try {
       let saved
-      if (before) saved = await replaceKit(before.id, row, before.kit_version)
-      else {
-        if (!convId.current) convId.current = crypto.randomUUID()
-        saved = await insertKit(row, convId.current)
+      if (before) {
+        saved = await replaceKit(before.id, row, before.kit_version)
+        // Another device saved the same next version meanwhile: its content
+        // came back, not ours, so ours was not stored.
+        if (saved?.content?.[side.stamp] !== row.content[side.stamp]) { const e = new Error('Changed elsewhere'); e.notice = 'errKitStale'; throw e }
+      } else {
+        if (!sideId.current[kind]) sideId.current[kind] = crypto.randomUUID()
+        saved = await insertKit(row, sideId.current[kind])
         // A retry after a lost answer: the row is there, but maybe with the
-        // files of the earlier try. Then these files go over it.
-        if (saved?.content?.uploaded_at !== row.content.uploaded_at) saved = await replaceKit(saved.id, conventionsRow(files, saved), saved.kit_version)
-        convId.current = null
+        // content of the earlier try. Then this content goes over it.
+        if (saved?.content?.[side.stamp] !== row.content[side.stamp]) saved = await replaceKit(saved.id, side.makeRow(payload, saved), saved.kit_version)
+        sideId.current[kind] = null
       }
       convNo.current += 1
-      setConv(saved)
-      rememberKits([...latest.current, saved])
+      setSide(kind, saved)
+      rememberKits([...latest.current, ...sideRows()])
       return null
     } catch (err) {
       await load(true) // show what the server really holds
-      return err?.notice === 'errKitStale' ? 'convStale' : err?.notice === 'errKitGone' ? 'convGone' : 'errSave'
+      return err?.notice === 'errKitStale' ? side.prefix + 'Stale' : err?.notice === 'errKitGone' ? side.prefix + 'Gone' : 'errSave'
     } finally {
       setBusyId(null)
     }
-  }, [load, setConv])
+  }, [load, setSide])
+  const saveConventions = useCallback((files, fromVersion) => saveSide('conventions', files, fromVersion), [saveSide])
+  const saveTools = useCallback((tools, fromVersion) => saveSide('tools', tools, fromVersion), [saveSide])
+  const conventions = sides.conventions
+  const toolsRowNow = sides.tools
 
   const lostConnection = useCallback(() => setOffline(true), [setOffline])
   const recount = useCallback(() => setWaiting(waitingCount()), [])
@@ -285,9 +306,9 @@ export function KitsProvider({ children }) {
   const hasKit = useCallback((id) => latest.current.some(k => k.id === id), [])
 
   const value = useMemo(() => ({
-    kits, state, saved, busyId, notice, waiting, recount, syncNo, conventions, saveConventions,
+    kits, state, saved, busyId, notice, waiting, recount, syncNo, conventions, saveConventions, toolsRow: toolsRowNow, saveTools,
     groupsNo, load, move, regroup, renameGroup, remove, setKept, startOver, addKit, addProgress, updateKit, toggleTick, noteSaved, lostConnection, clearNotice, flag, hasKit,
-  }), [kits, state, saved, busyId, notice, waiting, recount, syncNo, conventions, saveConventions, groupsNo, load, move, regroup, renameGroup, remove, setKept, startOver, addKit, addProgress, updateKit, toggleTick, noteSaved, lostConnection, clearNotice, flag, hasKit])
+  }), [kits, state, saved, busyId, notice, waiting, recount, syncNo, conventions, saveConventions, toolsRowNow, saveTools, groupsNo, load, move, regroup, renameGroup, remove, setKept, startOver, addKit, addProgress, updateKit, toggleTick, noteSaved, lostConnection, clearNotice, flag, hasKit])
 
   return <KitsContext.Provider value={value}>{children}</KitsContext.Provider>
 }

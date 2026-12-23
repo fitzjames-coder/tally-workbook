@@ -247,8 +247,11 @@ export function KitsProvider({ children }) {
   // still one row. Answers null when it worked, or the key of what went
   // wrong, which the card shows itself.
   const convId = useRef(null)
-  const saveConventions = useCallback(async (files) => {
+  // fromVersion: the version the card showed when the change began. If the
+  // files changed elsewhere since then, nothing is written.
+  const saveConventions = useCallback(async (files, fromVersion = null) => {
     const before = convRef.current
+    if ((before?.kit_version ?? null) !== fromVersion) { await load(true); return 'convStale' }
     const row = conventionsRow(files, before)
     setNotice(null)
     setBusyId('conventions')

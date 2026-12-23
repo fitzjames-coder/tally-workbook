@@ -100,6 +100,11 @@ const path = require('path');
   const must = (label, ok) => { if (!ok) problems.push('expected: ' + label); };
   const conv = () => kits.filter(k => k.content && k.content.format === 'tally-conventions');
   const card = () => page.locator('.way--conv');
+  const adder = () => card().locator('.conv__file:not(.conv__file--one)');
+  const swapper = () => card().locator('.conv__file--one');
+  // Taps the real button, as on the phone, then answers the file chooser it opens.
+  const choose = async (button, files) => { const [fc] = await Promise.all([page.waitForEvent('filechooser'), button.click()]); await fc.setFiles(files); };
+  const addFiles = files => choose(card().getByRole('button', { name: /Upload conventions files|\+ Add a file/ }), files);
   const toNew = async () => { await page.locator('.bar').getByRole('button', { name: /New kit/ }).click(); await page.waitForSelector('.way--conv'); };
   // a real kit, so the lists have something
   kits.push({ id: 'k1', title: 'A kit', kit_version: '1.0', source: 'Claude Chat', language: 'en', list: 'archived', group_name: null, updated_at: '2026-12-01T00:00:00Z', content: { format: 'tally-kit', format_version: 1, id: 'a-kit', title: 'A kit', version: '1.0', language: 'en', phases: [{ key: '1', title: 'One', steps: [{ key: '1a', text: 'Do it.' }] }] } });
@@ -108,7 +113,7 @@ const path = require('path');
   say('1 empty', [await card().locator('.conv__title').innerText(), await card().locator('.conv__empty').count(), await card().getByRole('button', { name: 'Upload conventions files' }).count(), await card().getByRole('button', { name: 'Copy conventions' }).count()]);
   must('1 empty card, upload only', (await card().locator('.conv__empty').count()) === 1 && (await card().getByRole('button', { name: 'Copy conventions' }).count()) === 0);
   await card().scrollIntoViewIfNeeded(); await shot('26-empty'); await overflow('empty');
-  await card().locator('input[type=file]').setInputFiles([annex, main]); await page.waitForTimeout(1200);
+  await addFiles([annex, main]); await page.waitForTimeout(1200);
   const c1 = conv()[0];
   say('2 stored', [conv().length, c1 && c1.list, c1 && c1.kit_version, c1 && c1.content.files.map(f => f.name)]);
   say('2 card', [await card().locator('.conv__count').innerText(), await card().locator('.conv__name').allInnerTexts(), await card().locator('.note').innerText()]);
@@ -123,15 +128,29 @@ const path = require('path');
   await card().getByRole('button', { name: 'Download files' }).click(); await page.waitForTimeout(1200);
   say('4 download', [got, await card().locator('.note').innerText()]);
   must('4 two downloads', got.length === 2);
-  await card().locator('input[type=file]').setInputFiles([pdf]); await page.waitForTimeout(500);
+  await addFiles([pdf]); await page.waitForTimeout(500);
   say('5 bad file', [await card().locator('.note').innerText(), conv()[0].content.files.length]);
   must('5 pdf refused, files kept', conv()[0].content.files.length === 2);
-  await card().locator('input[type=file]').setInputFiles([newer]); await page.waitForTimeout(1200);
-  say('6 replaced', [conv().length, conv()[0].kit_version, conv()[0].content.files.map(f => f.name), await card().locator('.note').innerText(), await card().locator('.conv__name').allInnerTexts()]);
-  must('6 replaced, version 2', conv().length === 1 && conv()[0].kit_version === '2' && conv()[0].content.files.length === 1);
+  // 6 replace only the main file: Annex B stays
+  await choose(card().locator('.conv__row').first().getByRole('button', { name: 'Replace' }), [newer]); await page.waitForTimeout(1200);
+  say('6 replaced', [conv()[0].kit_version, conv()[0].content.files.map(f => [f.name, f.how || '']), await card().locator('.note').innerText(), await card().locator('.conv__when').allInnerTexts()]);
+  must('6 one replaced, annex kept, version 2', conv()[0].kit_version === '2' && conv()[0].content.files.length === 2 && conv()[0].content.files[0].name === 'working-conventions UPDATED 23Dec26.md' && conv()[0].content.files[0].how === 'replaced' && conv()[0].content.files[1].name.startsWith('Annex-B'));
+  await card().scrollIntoViewIfNeeded(); await shot('26-replaced'); await overflow('replaced');
+  // 6b remove needs two taps
+  await card().locator('.conv__row').nth(1).getByRole('button', { name: 'Remove' }).click(); await page.waitForTimeout(200);
+  say('6b armed', [await card().locator('.conv__act--armed').innerText(), conv()[0].content.files.length]);
+  must('6b first tap only arms', conv()[0].content.files.length === 2);
+  await card().scrollIntoViewIfNeeded(); await shot('26-armed');
+  await card().locator('.conv__act--armed').click(); await page.waitForTimeout(1200);
+  say('6b removed', [conv()[0].content.files.map(f => f.name), await card().locator('.note').innerText()]);
+  must('6b annex removed', conv()[0].content.files.length === 1 && conv()[0].kit_version === '3');
+  // 6c add it back
+  await addFiles([annex]); await page.waitForTimeout(1200);
+  say('6c added', [conv()[0].content.files.map(f => [f.name, f.how]), await card().locator('.note').innerText()]);
+  must('6c annex back at the end', conv()[0].content.files.length === 2 && conv()[0].content.files[1].name.startsWith('Annex-B') && conv()[0].content.files[1].how === 'added');
   // another device uploads meanwhile
   conv()[0].kit_version = '9'; conv()[0].content = { ...conv()[0].content, files: [{ name: 'from-mac.md', text: 'x' }] };
-  await card().locator('input[type=file]').setInputFiles([main]); await page.waitForTimeout(1500);
+  await addFiles([main]); await page.waitForTimeout(1500);
   say('7 stale', [conv()[0].kit_version, conv()[0].content.files.map(f => f.name), await card().locator('.note').innerText(), await card().locator('.conv__name').allInnerTexts()]);
   must('7 stale refused, newest shown', conv()[0].kit_version === '9' && (await card().locator('.conv__name').allInnerTexts()).join() === 'from-mac.md');
   // lists never show it

@@ -17,30 +17,68 @@ export const isConventions = (row) => row?.content?.format === CONVENTIONS_FORMA
 // The files of a stored row, as [{ name, text }]; [] when there are none.
 export function conventionFiles(row) {
   const files = row?.content?.files
-  return Array.isArray(files) ? files.filter(f => f && typeof f.name === 'string' && typeof f.text === 'string') : []
+  const since = row?.content?.uploaded_at
+  // Files from before per-file dates count as added at that upload, so their date never moves.
+  return Array.isArray(files) ? files.filter(f => f && typeof f.name === 'string' && typeof f.text === 'string')
+    .map(f => (f.at ? f : { ...f, ...(since ? { at: since, how: 'added' } : {}) })) : []
 }
 
 // Reads the files chosen on the phone. Answers { files } or { error }:
 // only text files (.md, .markdown, .txt), not empty, within the limits.
-export async function readChosenFiles(list) {
+// room: how many more files may join the ones already stored.
+export async function readChosenFiles(list, room = MAX_FILES) {
   const chosen = Array.from(list || [])
   if (!chosen.length) return { error: 'convNone' }
-  if (chosen.length > MAX_FILES) return { error: 'convTooMany' }
+  if (chosen.length > room) return { error: 'convTooMany' }
   const files = []
-  let total = 0
   for (const f of chosen) {
     if (!/\.(md|markdown|txt)$/i.test(f.name || '')) return { error: 'convNotText', name: f.name }
     let text
     try { text = await f.text() } catch { return { error: 'convUnreadable', name: f.name } }
     if (!text.trim()) return { error: 'convEmpty', name: f.name }
     if (text.length > MAX_FILE_CHARS) return { error: 'convTooBig', name: f.name }
-    total += text.length
+    if (files.some(x => x.name.toLowerCase() === f.name.toLowerCase())) return { error: 'convDupPick', name: f.name }
     files.push({ name: f.name, text })
   }
-  if (total > MAX_TOTAL_CHARS) return { error: 'convTooBig', name: '' }
   // The main conventions file first, any annex after it.
   files.sort((a, b) => Number(/annex/i.test(a.name)) - Number(/annex/i.test(b.name)) || a.name.localeCompare(b.name))
   return { files }
+}
+
+// The new list after a change, or { error }. Each file remembers when it
+// came in and how: 'added' or 'replaced'. Other files are left as they are.
+const stamp = (f, how) => ({ name: f.name, text: f.text, at: new Date().toISOString(), how })
+function checked(files) {
+  if (files.length > MAX_FILES) return { error: 'convTooMany' }
+  if (files.reduce((n, f) => n + f.text.length, 0) > MAX_TOTAL_CHARS) return { error: 'convTooBig', name: '' }
+  return { files }
+}
+// New files go at the end; one with the same name as a stored file takes its place.
+// Answers { files, added, replaced } (counts) or { error }.
+export function withAdded(current, added) {
+  const next = [...current]
+  let replaced = 0
+  for (const f of added) {
+    const at = next.findIndex(x => x.name.toLowerCase() === f.name.toLowerCase())
+    if (at >= 0) { next[at] = stamp(f, 'replaced'); replaced++ } else next.push(stamp(f, 'added'))
+  }
+  const r = checked(next)
+  return r.error ? r : { ...r, added: added.length - replaced, replaced }
+}
+const at = (files, name) => files.findIndex(f => f.name === name)
+// One file, found by its name, swapped for another in the same place.
+// A new file named like a different stored file is refused, so nothing is dropped.
+export function withReplaced(current, name, file) {
+  const i = at(current, name)
+  if (i < 0) return { error: 'convStale' }
+  if (current.some((f, j) => j !== i && f.name.toLowerCase() === file.name.toLowerCase())) return { error: 'convNameTaken', name: file.name }
+  const next = [...current]
+  next[i] = stamp(file, 'replaced')
+  return checked(next)
+}
+export function withRemoved(current, name) {
+  if (at(current, name) < 0) return { error: 'convStale' }
+  return { files: current.filter(f => f.name !== name) }
 }
 
 // The row written for a new upload. kit_version counts the uploads, so an
@@ -59,7 +97,7 @@ export function conventionsRow(files, before) {
       format_version: CONVENTIONS_FORMAT_VERSION,
       kept: true, // an older app on another device shows it locked, so it can't be deleted there
       uploaded_at: new Date().toISOString(),
-      files: files.map(f => ({ name: f.name, text: f.text })),
+      files: files.map(f => ({ name: f.name, text: f.text, ...(f.at ? { at: f.at, how: f.how } : {}) })),
     },
   }
 }

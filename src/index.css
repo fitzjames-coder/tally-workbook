@@ -701,6 +701,15 @@ a { color: var(--deep); }
 .conv__files { margin: 0 0 10px; padding: 8px 10px; border-radius: 8px; background: var(--paper); font-size: 0.84rem; }
 .conv__count { margin: 0; font-weight: 600; }
 .conv__name { margin: 0; color: var(--navy); overflow-wrap: anywhere; }
+.conv__row { padding: 6px 0; border-top: 1px solid #E6EAF3; }
+.conv__line { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin: 2px 0 0; }
+.conv__when { font-size: 0.78rem; color: #5b6a8c; }
+.conv__when--new { color: var(--green); font-weight: 600; }
+.conv__acts { display: flex; gap: 4px; margin-left: auto; }
+.conv__act { min-height: 36px; padding: 0 8px; border: 0; border-radius: 6px; background: transparent; color: var(--navy); font: inherit; font-size: 0.82rem; text-decoration: underline; cursor: pointer; }
+.conv__act--red { color: var(--red); }
+.conv__act--armed { background: var(--red); color: var(--cream); text-decoration: none; font-weight: 600; }
+.conv__act:disabled { opacity: 0.5; cursor: default; }
 .conv__empty { color: var(--navy); }
 .way--conv .way__row { margin: 0; }
 .way--conv .btn--navy { background: var(--dark); color: var(--cream); flex: 1; }

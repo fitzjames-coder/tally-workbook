@@ -1,4 +1,5 @@
 import { supabase } from './supabaseClient'
+import { clearOff } from './tools'
 import { storedUserId } from './session'
 import { forgetAllGroups } from './groupMemory'
 import { withTimeout } from './withTimeout'
@@ -14,7 +15,9 @@ const CACHE_KEY = 'workbook-kits-cache'
 const DRAFTS_KEY = 'workbook-note-drafts'
 // Working Conventions (Step 13) keep their own copy, so they never push the kits' copy past its size.
 const CONV_KEY = 'workbook-conventions-cache'
-const isConvRow = (k) => k?.content?.format === 'tally-conventions'
+const TOOLS_KEY = 'workbook-tools-cache' // its own key, so a full phone can't drop the small tools copy with the big conventions one
+// Available Tools (Step 14) share that copy: both are side rows, never kits.
+const isConvRow = (k) => k?.content?.format === 'tally-conventions' || k?.content?.format === 'tally-tools'
 const TICKS_KEY = 'workbook-tick-outbox'
 const KIT_COLUMNS = 'id,title,kit_version,source,language,list,group_name,content,updated_at'
 
@@ -53,12 +56,14 @@ function saveCache(all) {
   const owner = storedUserId()
   if (!owner) return // locked meanwhile: keep nothing
   const kits = all.filter(k => !isConvRow(k))
-  const conv = all.filter(isConvRow)
-  try {
-    if (conv.length) localStorage.setItem(CONV_KEY, JSON.stringify({ owner, rows: conv }))
-    else localStorage.removeItem(CONV_KEY)
-  } catch {
-    try { localStorage.removeItem(CONV_KEY) } catch { /* storage blocked */ }
+  for (const [key, format] of [[CONV_KEY, 'tally-conventions'], [TOOLS_KEY, 'tally-tools']]) {
+    const rows = all.filter(k => k?.content?.format === format)
+    try {
+      if (rows.length) localStorage.setItem(key, JSON.stringify({ owner, rows }))
+      else localStorage.removeItem(key)
+    } catch {
+      try { localStorage.removeItem(key) } catch { /* storage blocked */ }
+    }
   }
   try {
     let text = JSON.stringify({ owner, kits })
@@ -74,11 +79,13 @@ function readCache() {
     const saved = JSON.parse(localStorage.getItem(CACHE_KEY) || 'null')
     const owner = storedUserId()
     if (!(saved && owner && saved.owner === owner && Array.isArray(saved.kits))) return null
-    let conv = []
-    try {
-      const c = JSON.parse(localStorage.getItem(CONV_KEY) || 'null')
-      if (c && c.owner === owner && Array.isArray(c.rows)) conv = c.rows
-    } catch { conv = [] }
+    const conv = []
+    for (const key of [CONV_KEY, TOOLS_KEY]) {
+      try {
+        const c = JSON.parse(localStorage.getItem(key) || 'null')
+        if (c && c.owner === owner && Array.isArray(c.rows)) conv.push(...c.rows)
+      } catch { /* a broken copy is left out */ }
+    }
     return [...saved.kits.filter(k => !isConvRow(k)), ...conv]
   } catch { return null }
 }
@@ -86,6 +93,8 @@ export function clearKitCache() {
   try {
     localStorage.removeItem(CACHE_KEY)
     localStorage.removeItem(CONV_KEY)
+    localStorage.removeItem(TOOLS_KEY)
+    clearOff()
     localStorage.removeItem(DRAFTS_KEY)
     localStorage.removeItem(TICKS_KEY)
   } catch { /* storage blocked */ }

@@ -1,3 +1,4 @@
+import ModelTile from './ModelTile'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useKits } from './KitsContext'
 import { useLang } from './lib/i18n'
@@ -51,7 +52,7 @@ function UpdateSheet({ kit, onClose }) {
     return Object.prototype.hasOwnProperty.call(n, key) ? n[key] : ''
   })
   const getText = useCallback(() => text, [text])
-  const locked = saved || busyId !== null || busy || !!kit.content.sketches_left_out
+  const locked = saved || busyId !== null || busy || !!kit.content.sketches_left_out || !!kit.content.models_left_out
 
   function take(raw) {
     setFound(null)
@@ -107,8 +108,8 @@ function UpdateSheet({ kit, onClose }) {
   return (
     <Sheet id="rupdate-title" title={t('roadUpdateTitle')} body={t('roadUpdateBody')} onClose={onClose} hold={busy}>
       <p className="rsheet__step">{t('roadUpdateStep1')}</p>
-      {kit.content.sketches_left_out
-        ? <p className="note note--red" role="alert">{t('roadSketchesOffline')}</p>
+      {kit.content.sketches_left_out || kit.content.models_left_out
+        ? <p className="note note--red" role="alert">{t(kit.content.sketches_left_out ? 'roadSketchesOffline' : 'm3dUpdateOffline')}</p>
         : <>
           <pre className="copybox copybox--short">{text}</pre>
           <CopyRow key={text} getText={getText} onClose={onClose} />
@@ -283,6 +284,7 @@ export default function RoadmapView({ kit, onBack, onAbout, startUpdate = false,
                 </span>
               </label>
               <div className="rsks--feat"><Sketches list={f.sketches} label={t('sketchesFeature', { n: label })} /><EarlierSketches kit={kit} place={f.key} /></div>
+              {f.model && <ModelTile kit={kit} name={f.model} />}
               {builds.map(b => (
                 <label key={b.key} className={'rbuild' + (b.only_if ? ' rbuild--opt' : '')}>
                   <input type="checkbox" className="rbox" checked={ticked.has(b.key)} onChange={() => toggleTick(kit.id, b.key)}

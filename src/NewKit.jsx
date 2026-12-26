@@ -5,7 +5,7 @@ import { useKits } from './KitsContext'
 import { MAX_KIT_CHARS, readKit, rowFromKit } from './lib/kitFormat'
 import { sameGroupAs } from './lib/kits'
 import { compareVersions, updateKit as mergeVersion } from './lib/kitUpdate'
-import { BOT_SOURCE, DRIFT, HEADS_UP, LANGS, LEVELS, PROMPT_MARK, formatPrompt, roadmapPrompt } from './lib/aiPrompt'
+import { BOT_SOURCE, DRIFT, HEADS_UP, LANGS, LEVELS, MODEL_REQUEST, PROMPT_MARK, formatPrompt, roadmapPrompt } from './lib/aiPrompt'
 import { askBot } from './lib/bot'
 import { isRoadmap, looksLikeRoadmap, readRoadmap, rowFromRoadmap, withChanges } from './lib/roadmapFormat'
 import { copyText } from './lib/copy'
@@ -170,6 +170,7 @@ export default function NewKit({ roadmap = false, onBack, onAbout, onDone }) {
       const turnedDown = twin ? versionProblem(found.kit, twin) : null
       if (turnedDown) { setFound(null); setProblem(turnedDown); return }
       if (twin?.content?.sketches_left_out) { setFound(null); setProblem({ error: 'roadSketchesOffline' }); return }
+      if (twin?.content?.models_left_out) { setFound(null); setProblem({ error: 'm3dUpdateOffline' }); return }
       const row = rowFromRoadmap(twin ? withChanges(found.kit, twin.content) : found.kit)
       if (JSON.stringify(row.content).length > MAX_KIT_CHARS) { setFound(null); setProblem({ error: 'errRoadTooBig' }); return }
       if (twin) {
@@ -196,8 +197,11 @@ export default function NewKit({ roadmap = false, onBack, onAbout, onDone }) {
       if (!twin) { setFound(null); setProblem({ error: 'errKitGone' }); return }
       const turnedDown = versionProblem(found.kit, twin)
       if (turnedDown) { setFound(null); setProblem(turnedDown); return }
+      // The phone's offline copy may have left pictures or models out; an update made on it would lose them.
+      if (twin.content?.models_left_out || twin.content?.pictures_left_out) { setFound(null); setProblem({ error: 'm3dUpdateOffline' }); return }
       const row = rowFromKit(found.kit)
       row.content = mergeVersion(twin.content, found.kit).content
+      if (JSON.stringify(row.content).length > MAX_KIT_CHARS) { setFound(null); setProblem({ error: 'errKitTooBig' }); return }
       if (!row.source && twin.source) row.source = twin.source // the built-in sample stays the sample
       updating.current = { id: twin.id, version: row.kit_version }
       const ok = await updateKit(twin, row)
@@ -291,6 +295,8 @@ export default function NewKit({ roadmap = false, onBack, onAbout, onDone }) {
         <OtherAi />
 
         <DirectDeposit />
+
+        <ModelRequest />
 
         <HeadsUp />
 
@@ -720,6 +726,30 @@ function Drift() {
       <button type="button" className="btn btn--line way__wide" onClick={onCopy}>{t('driftCopy')}</button>
       {state === 'done' && <p className="note note--green" role="status">{t('driftCopied')}</p>}
       {state === 'failed' && <p className="note note--red" role="alert">{t('aiCopyFailed')}</p>}
+    </section>
+  )
+}
+
+// 3D Model Request (Step 15): copy a request that turns 3D files into a kit with an exploded view.
+function ModelRequest() {
+  const { t } = useLang()
+  const [state, setState] = useState('idle') // idle | done | failed
+  async function onCopy() {
+    setState((await copyText(MODEL_REQUEST)) ? 'done' : 'failed')
+  }
+  return (
+    <section className="m3dreq" aria-labelledby="m3dreq-title">
+      <div className="m3dreq__layers" aria-hidden="true"><span /><span /><span /></div>
+      <div className="card way m3dreq__card">
+        <h2 className="card__title m3dreq__title" id="m3dreq-title">
+          <svg className="m3dreq__cube" width="30" height="30" viewBox="0 0 34 34" aria-hidden="true"><path d="M17 3 30 10v14L17 31 4 24V10Z" fill="#163973" /><path d="M4 10l13 7 13-7M17 17v14" fill="none" stroke="#F5E8D8" strokeWidth="2" /></svg>
+          {t('m3dReqTitle')}
+        </h2>
+        <p className="card__meta m3dreq__body">{t('m3dReqBody')}</p>
+        <button type="button" className="btn way__wide m3dreq__btn" onClick={onCopy}>{t('m3dReqCopy')}</button>
+        {state === 'done' && <p className="note note--green" role="status">{t('m3dReqCopied')}</p>}
+        {state === 'failed' && <p className="note note--red" role="alert">{t('aiCopyFailed')}</p>}
+      </div>
     </section>
   )
 }

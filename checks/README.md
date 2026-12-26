@@ -45,6 +45,7 @@ Every walk ends with a line `PROBLEMS: []` when nothing went wrong.
 | check_app25.js | Permanent kits (Step 12): Keep from the kit file, lock and cover on the card, no Delete while kept, Start over clears ticks and keeps notes, a newer version stays kept, copy on dark boxes, German. |
 | check_app26.js | Working Conventions (Step 13): upload two files, Replace one file (the other stays), two-tap Remove, Add a file, copy with the skip note, download each file, replace with a newer file, refuse a non-text file, another device replaced them meanwhile, never in the Kits or Roadmap lists, offline copy, German. |
 | check_app27.js | Available Tools (Step 14): card last on New kit, add three tools, refuse a duplicate name, edit one in place, untick one and copy only the ticked, ticks kept after reload, Select all, two-tap Remove, changed on another device meanwhile, never in the lists, offline copy, German. |
+| check_app28.js | 3D models (Step 15): needs `/tmp/seed28.json` (seeded from `docs/examples/loose-buttons-3d.kit.json`). Tiles in the kit, three.js not loaded before opening, labels inside the screen without overlap, six buttons at 46 px, turn and zoom, pull apart hides labels at 40%, a press, See inside, Whole case tags, Other side, close frees the view and returns focus, Escape, keys, six in a row when wide, dark, German, offline. |
 | check_reader.mjs | The kit reader on good and broken kit text (bundle first, see its top lines) |
 | shot.js | Screenshots of a local HTML page at phone width |
 | make_icons.py | The placeholder home-screen icons |

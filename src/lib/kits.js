@@ -43,7 +43,11 @@ const withoutSketches = (k) => {
   const features = Array.isArray(c.features) ? c.features.map(f => { if (!f || !Array.isArray(f.sketches)) return f; const { sketches: x, ...fr } = f; return fr }) : c.features
   return { ...k, content: { ...rest, features, sketches_left_out: true } }
 }
-const withoutPictures = (kits) => kits.map(k0 => {
+const withoutModels = (k) => (k.content && typeof k.content === 'object' && k.content.models
+  ? { ...k, content: { ...k.content, models: undefined, models_left_out: true } } : k) // Step 15: models are large too
+// First try leaving out pictures and sketches only; models go only if that is not enough.
+const withoutPictures = (kits, models = true) => kits.map(k1 => {
+  const k0 = models ? withoutModels(k1) : k1
   const k = k0.content && typeof k0.content === 'object' && k0.content.format === 'tally-roadmap' ? withoutSketches(k0) : k0
   const pics = k.content && typeof k.content === 'object' ? k.content.pictures : null
   if (!pics || typeof pics !== 'object') return k
@@ -67,6 +71,7 @@ function saveCache(all) {
   }
   try {
     let text = JSON.stringify({ owner, kits })
+    if (text.length > CACHE_MAX) text = JSON.stringify({ owner, kits: withoutPictures(kits, false) })
     if (text.length > CACHE_MAX) text = JSON.stringify({ owner, kits: withoutPictures(kits) })
     localStorage.setItem(CACHE_KEY, text)
   } catch {

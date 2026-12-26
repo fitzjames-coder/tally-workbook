@@ -156,6 +156,10 @@ export function updateKit(oldContent, kit, at = new Date().toISOString()) {
   // Step 12: a kept kit stays kept, and its last Start over is remembered.
   if (oldContent?.kept === true) content.kept = true
   if (typeof oldContent?.last_run === 'string') content.last_run = oldContent.last_run
+  // Step 15: models are large and never go to a conversation, so a newer
+  // version without models keeps the kit's own.
+  // A newer version that sends only changed models keeps the others by name.
+  if (oldContent?.models && typeof oldContent.models === 'object') content.models = { ...oldContent.models, ...(content.models || {}) }
   if (removed.length) content.removed = removed
   if (removedPhases.length) content.removed_phases = removedPhases
   return { content, counts: { removed: newlyRemoved, added: added.length, changed: changed.length + back.length } }

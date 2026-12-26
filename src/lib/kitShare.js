@@ -19,7 +19,7 @@ export function shareFileName(kit) {
 export function kitFile(kit, noteOf) {
   const out = { format: KIT_FORMAT, format_version: KIT_FORMAT_VERSION }
   for (const [key, value] of Object.entries(kit.content || {})) {
-    if (!APP_FIELDS.includes(key) && key !== 'format' && key !== 'format_version' && key !== 'pictures_left_out' && key !== 'kept' && key !== 'last_run') out[key] = value
+    if (!APP_FIELDS.includes(key) && key !== 'format' && key !== 'format_version' && key !== 'pictures_left_out' && key !== 'models_left_out' && key !== 'kept' && key !== 'last_run') out[key] = value
   }
   // A kept kit (Step 12) arrives kept; when you last ran it stays with you.
   if (kit.content?.kept === true) out.keep = true
@@ -38,7 +38,7 @@ export function kitFile(kit, noteOf) {
   if (ticks.length || Object.keys(notes).length) out.progress = { ticks, notes }
   const text = JSON.stringify(out) // compact, so it stays as small as the kit that came in
   // The offline copy marks a kit whose drawings it left out to save room.
-  const problem = kit.content?.pictures_left_out === true ? 'noPictures'
+  const problem = kit.content?.pictures_left_out === true || kit.content?.models_left_out === true ? 'noPictures'
     : text.length > MAX_KIT_CHARS ? 'tooBig' : null
   return { text, counts: { ticks: ticks.length, notes: Object.keys(notes).length }, problem }
 }

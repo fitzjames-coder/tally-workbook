@@ -108,9 +108,48 @@ A picture name the kit doesn't hold shows nothing. When the kits together
 are too large for the phone's own storage, the copy kept for use without a
 connection leaves the pictures out; they show again once online.
 
+## 3D models
+
+`models` maps a name (same rule as keys) to a model; a big step, a line or
+a roadmap feature shows one by naming it in `model` (Step 15, 26 Dec).
+It shows as a tile, "Tap to open in 3D". Opening it loads the 3D view
+(three.js 0.188.0), full screen, one at a time; closing frees it. The view
+works without a connection once the app has been opened online.
+
+A model is `{ "title", "up", "views", "parts", "tags", "guides", "actions",
+"still", "glass_label" }`, in millimetres:
+
+- `views.close` (required) and `views.whole` (optional, a button named by
+  its `label`): `target`, `dist`, `front`, optional `back` (Other side) and
+  `follow` (a part id the target moves with).
+- `parts` (at most 64): `id`, `label`, `color` and optional `edge`
+  (`#rrggbb`), `view` (`close`, `whole` or `both`), `dir` and `dist` (where
+  it goes when pulled apart), optional `glass` 0–1 (See inside), and the
+  packed shape: `box` `[minx,miny,minz,maxx,maxy,maxz]`, `v` (each point as
+  three 0–65535 numbers inside the box, two bytes each, little-endian,
+  base64) and `f` (triangles as two-byte point numbers, base64). At most
+  65535 points a part, 200000 triangles a model. `tools/pack-model.mjs`
+  packs plain numbers or STL files.
+- `tags` (labels, shown above 45 percent): `text`, `part`, `at`, optional
+  `whole`. `guides` (dashed lines, shown above 30 percent): `from`, `part`.
+- `actions` (buttons, at most 12): `label` and `moves`, each `slide`
+  (millimetres), `tilt` (degrees about `pivot`) or `squeeze` (0–0.95 toward
+  `pivot`) along `axis`. A press plays for 0.9 s, in and back out; with
+  reduced motion it jumps.
+- `still`: one of the kit's pictures to show on the tile.
+
+A model is data only, checked when the file is read: it never runs code,
+loads anything from the web or becomes HTML. A model name the kit doesn't
+hold shows nothing. Models travel with Share, Import, newer versions and
+direct deposit; a newer version without `models` keeps the old ones. When
+kits are too large for the phone's own storage, the offline copy leaves
+models out with the pictures and says so. The 3D Model Request card on New
+kit asks a chat that runs code to make one from STL, 3MF, STEP or OBJ files.
+`docs/examples/loose-buttons-3d.kit.json` is the sample.
+
 ## Limits and rules
 
-- One kit file is at most 1 MB, pictures included.
+- One kit file is at most 1 MB, pictures and 3D models included.
 - Progress counts every line and checkpoint except "only if" lines and "only if" big steps. A kit needs at least one line that counts.
 - Ticks and notes are not part of a kit file. They leave the app through Export, and one big step at a time through Ask Claude.
 - A work sheet's verification list is not copied into a kit. The checkpoints and Export do that job.

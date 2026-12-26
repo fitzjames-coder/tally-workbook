@@ -1,5 +1,6 @@
 import { groupName, progressOf } from './kitShape'
 import { DATA_IMAGE, SVG_START } from './pictures'
+import { readModels } from './models'
 import { SAMPLE_SOURCE } from './sampleKit'
 
 // Reads kit text, pasted or from a kit file, into a kit the app can keep.
@@ -140,6 +141,7 @@ function readStep(s, n, lines) {
   const boxes = readBoxes(s.boxes ?? s.cmd)
   if (boxes.length) step.boxes = boxes
   if (isKey(short(s.picture))) step.picture = short(s.picture)
+  if (isKey(short(s.model))) step.model = short(s.model) // Step 15: a 3D model, by name
   return step
 }
 
@@ -166,6 +168,7 @@ function readPhase(p, n, phases, lines) {
     if (text(p[field])) phase[field] = text(p[field])
   }
   if (isKey(short(p.picture))) phase.picture = short(p.picture)
+  if (isKey(short(p.model))) phase.model = short(p.model)
   phase.steps = (Array.isArray(p.steps) ? p.steps : []).map(s => readStep(s, n, lines))
   if (p.table != null) phase.table = readTable(p.table, n)
   if (p.checkpoint != null) {
@@ -287,6 +290,12 @@ export function readKit(raw) {
     // pictures by name, and "keep" for a permanent kit.
     if (isKey(short(data.cover)) && kit.pictures && Object.prototype.hasOwnProperty.call(kit.pictures, short(data.cover))) kit.cover = short(data.cover)
     if (data.keep === true) kit.kept = true
+    // Step 15: 3D models, checked as data. A step or line that names a
+    // model the kit doesn't carry shows none; an update without models
+    // keeps the ones the kit already has (kitUpdate).
+    const m = readModels(data.models)
+    if (m.error) fail(m.error, m.vars)
+    if (Object.keys(m.models).length) kit.models = m.models
     const links = readLinks(data.links)
     if (links.length) kit.links = links
 

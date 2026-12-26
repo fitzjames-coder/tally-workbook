@@ -222,3 +222,37 @@ export function roadmapPrompt(lang) {
     '',
   ].join('\n')
 }
+
+// 3D Model Request (Step 15): for a chat that can run code. It turns 3D
+// files (STL, 3MF, STEP or OBJ) into a Workbook "models" block, packed the
+// way lib/models.js reads it, inside a kit file.
+export const MODEL_MARK = 'TALLY WORKBOOK 3D MODEL REQUEST'
+export const MODEL_REQUEST = [
+  MODEL_MARK,
+  '',
+  'I use a phone app called TALLY Workbook. A kit (a JSON file of steps) can carry 3D models that the app shows as an exploded view: I turn it, pinch to zoom, pull the parts apart with a slider and press buttons that move parts. Please turn the 3D files I attach (STL, 3MF, STEP or OBJ) into one model in the exact format below. You need a tool that runs code; if you have none, say so in one sentence and stop.',
+  '',
+  'HOW TO DELIVER IT',
+  '- If I attach a kit file (.kit.json), put the model under its "models" and name it in the "model" of the big step or line it belongs to; raise the kit\'s "version" (1.0 becomes 1.1). Otherwise make a small new kit with one big step that shows the model.',
+  '- Give the kit as a downloadable file named <id>.kit.json. Plain JSON, no comments. The whole file must stay under 1 MB; simplify shapes until it does.',
+  '- Outside the file, at most two short sentences: what you modelled and anything you were unsure of.',
+  '',
+  'THE MODEL',
+  '- "models" maps a short name (at most 12 characters: letters, digits, dot, dash, underscore) to one model. A big step, a line or a roadmap feature shows it with "model": "<name>". At most 8 models in a kit.',
+  '- A model is {"title", "up", "views", "parts", "tags", "guides", "actions"}. Numbers are millimetres. "up" is the direction that points up on screen, for example [0,0,1].',
+  '- "views": {"close": {...}, "whole": {...}}. "close" is required; "whole" is optional and gets a button named by its "label", for example "Whole case". Each view: "target" [x,y,z] the point looked at, "dist" the camera distance, "front" a direction from the target to the camera, optional "back" for the Other side button, optional "follow": a part id the target moves with when parts pull apart.',
+  '- "parts": at most 64. Each {"id", "label", "color" "#rrggbb", "edge" optional "#rrggbb", "view" "close" | "whole" | "both", "dir" [x,y,z] the direction it moves when pulled apart, "dist" how far at 100 percent, "glass" optional 0 to 1 (how see-through it gets with See inside), "box", "v", "f"}. A detailed close-up and a simpler whole view can use different parts.',
+  '- Packing the shape: "box" is [minx,miny,minz,maxx,maxy,maxz] of the part\'s corner points. Each corner point becomes three whole numbers round((value - min) / (max - min) * 65535), 0 when max equals min, stored as unsigned 16-bit little-endian, x y z per point, then base64: that is "v". "f" is the triangles: three point numbers each (counting from 0), unsigned 16-bit little-endian, base64. Share corner points between triangles. At most 65535 points per part and 200000 triangles per model.',
+  '- "tags": the labels, at most 40. Each {"text", "part", "at" [x,y,z] where it points in the close view, optional "whole" [x,y,z] in the whole view}. "at" is where the part sits before pulling apart; the app moves it with the part. Labels show above 45 percent.',
+  '- "guides": dashed lines showing where a part goes, at most 40. Each {"from" [x,y,z], "part"}: the line runs from that point, moved with the part, back to the point. They show above 30 percent.',
+  '- "actions": buttons, at most 12, such as "Press plus". Each {"label", "moves": [...]}, at most 8 moves. A move is {"part", "kind", "axis" [x,y,z], "amount", "pivot" [x,y,z]}: "slide" moves by amount millimetres along axis; "tilt" turns by amount degrees about axis through pivot; "squeeze" shrinks along axis by amount (0 to 0.95) toward pivot. A press plays in and back out.',
+  '- Optional "still": the name of one of the kit\'s pictures to show on the tile; otherwise the app draws a plain tile.',
+  '',
+  'RULES',
+  '- Use the real shapes from my files; never invent dimensions. Keep the parts in their assembled positions; "dir" and "dist" do the pulling apart.',
+  '- A model is data only: no code, no web addresses, no HTML.',
+  '- Check your file before you give it: decode every part and confirm each triangle\'s numbers are below its point count.',
+  '',
+  'MY FILES AND WHAT TO SHOW:',
+  '',
+].join('\n')

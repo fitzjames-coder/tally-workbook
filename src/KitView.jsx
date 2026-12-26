@@ -9,6 +9,7 @@ import { IconAsk, IconBack, IconBot, IconCopy, IconFolder, IconLock, IconShare }
 import { copyText } from './lib/copy'
 import { AskSheet, BotSheet, ExportSheet, ShareSheet } from './CopySheets'
 import { listenForAppend } from './lib/noteAppend'
+import ModelTile from './ModelTile'
 import Picture from './Picture'
 import Listen, { useStopOnLeave } from './Listen'
 import { headWords, phaseWords, plain as plainText } from './lib/speak'
@@ -311,6 +312,7 @@ function Phase({ kit, phase, slot, number, count, off, onAsk, onBot }) {
         )}
         {phase.intro && <p className="phase__intro"><Rich text={phase.intro} /></p>}
         {phase.picture && <Picture kit={kit} name={phase.picture} />}
+        {phase.model && <ModelTile kit={kit} name={phase.model} />}
         {order.map(item => {
           if (item.gone) return <GoneLine key={'gone-' + item.gone.key} line={item.gone} ticked={ticked} />
           const step = stepByKey.get(item.live)
@@ -330,6 +332,7 @@ function Phase({ kit, phase, slot, number, count, off, onAsk, onBot }) {
               </label>
               {boxes.map((box, i) => <CmdBox key={i} box={box} />)}
               {step.picture && <Picture kit={kit} name={step.picture} />}
+              {step.model && <ModelTile kit={kit} name={step.model} />}
             </div>
           )
         })}

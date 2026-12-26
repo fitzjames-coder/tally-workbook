@@ -783,3 +783,14 @@ a { color: var(--deep); }
 .m3d__titles { min-width: 0; overflow-wrap: anywhere; }
 .m3d__panel { max-height: 45vh; overflow-y: auto; }
 .m3d__stage { min-height: 140px; }
+/* Step 15: the 3D Model Request card stands out as a raised card with exploded layers above it (Bravo, 26 Dec). */
+.m3dreq { position: relative; margin: 6px 0 20px; padding-top: 22px; }
+.m3dreq__layers span { position: absolute; top: 0; height: 14px; border-radius: 8px 8px 0 0; }
+.m3dreq__layers span:nth-child(1) { left: 24px; right: 24px; top: 0; background: #5E8F6B; }
+.m3dreq__layers span:nth-child(2) { left: 14px; right: 14px; top: 7px; background: #005281; }
+.m3dreq__layers span:nth-child(3) { left: 6px; right: 6px; top: 14px; background: #F09A1F; }
+.m3dreq__card { position: relative; margin: 0; background: #F5E8D8; border: 2px solid #163973; border-radius: 12px; box-shadow: 0 6px 0 #163973; color: #163973; }
+.m3dreq__title { gap: 10px; font-size: 1.05rem; color: #163973; }
+.m3dreq__cube { flex: none; }
+.m3dreq__body { color: #163973; }
+.m3dreq__btn { min-height: 46px; background: #163973; color: #F5E8D8; border: 0; border-radius: 8px; font-weight: 700; }

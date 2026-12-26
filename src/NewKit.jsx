@@ -738,12 +738,18 @@ function ModelRequest() {
     setState((await copyText(MODEL_REQUEST)) ? 'done' : 'failed')
   }
   return (
-    <section className="card way" aria-labelledby="m3dreq-title">
-      <h2 className="card__title" id="m3dreq-title"><IconCopy size={18} /> {t('m3dReqTitle')}</h2>
-      <p className="card__meta">{t('m3dReqBody')}</p>
-      <button type="button" className="btn btn--line way__wide" onClick={onCopy}>{t('m3dReqCopy')}</button>
-      {state === 'done' && <p className="note note--green" role="status">{t('m3dReqCopied')}</p>}
-      {state === 'failed' && <p className="note note--red" role="alert">{t('aiCopyFailed')}</p>}
+    <section className="m3dreq" aria-labelledby="m3dreq-title">
+      <div className="m3dreq__layers" aria-hidden="true"><span /><span /><span /></div>
+      <div className="card way m3dreq__card">
+        <h2 className="card__title m3dreq__title" id="m3dreq-title">
+          <svg className="m3dreq__cube" width="30" height="30" viewBox="0 0 34 34" aria-hidden="true"><path d="M17 3 30 10v14L17 31 4 24V10Z" fill="#163973" /><path d="M4 10l13 7 13-7M17 17v14" fill="none" stroke="#F5E8D8" strokeWidth="2" /></svg>
+          {t('m3dReqTitle')}
+        </h2>
+        <p className="card__meta m3dreq__body">{t('m3dReqBody')}</p>
+        <button type="button" className="btn way__wide m3dreq__btn" onClick={onCopy}>{t('m3dReqCopy')}</button>
+        {state === 'done' && <p className="note note--green" role="status">{t('m3dReqCopied')}</p>}
+        {state === 'failed' && <p className="note note--red" role="alert">{t('aiCopyFailed')}</p>}
+      </div>
     </section>
   )
 }

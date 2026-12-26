@@ -186,6 +186,16 @@ const path = require('path');
   say('offline kits listed', offTiles); await shot('28-15-offline-list', true);
   if (offTiles) { await open(); must('offline tile', await tiles.count() >= 1); await shot('28-15-offline'); }
   mode = 'ok';
+  // The 3D Model Request card on New kit: raised, below Direct deposit, copies the request.
+  await page.reload({ waitUntil: 'networkidle' }); await page.waitForSelector('.tabs', { timeout: 20000 });
+  await page.getByRole('button', { name: /New kit/ }).first().click(); await page.waitForSelector('.m3dreq');
+  const req = page.locator('.m3dreq'); await req.scrollIntoViewIfNeeded(); await overflow('3D request card');
+  const look = await req.locator('.m3dreq__card').evaluate(e => { const c = getComputedStyle(e); return [c.backgroundColor, c.boxShadow]; });
+  say('request card look', look);
+  must('request card is cream and raised', look[0] === 'rgb(245, 232, 216)' && /22, 57, 115/.test(look[1]));
+  await page.screenshot({ path: path.join(out, '28-16-request-card.png') });
+  await req.getByRole('button', { name: 'Copy 3D Model Request' }).click(); await page.waitForTimeout(300);
+  must('request copied', (await readClip()).startsWith('TALLY WORKBOOK 3D MODEL REQUEST'));
   console.log('PROBLEMS ' + JSON.stringify(problems));
   await browser.close();
 })();

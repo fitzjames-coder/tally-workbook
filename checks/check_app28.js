@@ -117,7 +117,7 @@ const path = require('path');
   must('labels do not overlap', !overlap);
   const btns = await page.$$eval('.m3d__btn', els => els.map(e => [e.textContent, Math.round(e.getBoundingClientRect().height)]));
   say('buttons', btns);
-  must('six buttons', btns.length === 6 && btns.map(b => b[0]).join('|') === 'Press plus|Press minus|Press power|See inside|Whole case|Other side');
+  must('seven buttons', btns.map(b => b[0]).join('|') === 'Press plus|Press minus|Press power|See inside|Whole case|Other side|Labels');
   must('buttons at least 46px', btns.every(b => b[1] >= 46));
   await shot('28-02-open');
   // Is anything drawn? Read the canvas centre region.

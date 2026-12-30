@@ -138,6 +138,11 @@ A model is `{ "title", "up", "views", "parts", "tags", "guides", "actions",
   reduced motion it jumps.
 - `still`: one of the kit's pictures to show on the tile.
 
+Names never cover the model (Step 15a): they sit in the empty space around it
+with a line to their part. When they don't all fit, the parts get numbered
+dots and the names go in a list next to the view. Short names fit best. The
+Labels button switches them off.
+
 A model is data only, checked when the file is read: it never runs code,
 loads anything from the web or becomes HTML. A model name the kit doesn't
 hold shows nothing. Models travel with Share, Import, newer versions and

@@ -763,10 +763,10 @@ a { color: var(--deep); }
 .m3d__title { margin: 0; font-size: 1.05rem; }
 .m3d__hint { margin: 2px 0 0; font-size: .85rem; opacity: .8; }
 .m3d__close { flex: none; min-height: 46px; padding: 0 14px; border: 0; border-radius: 8px; background: #1B3470; color: #F7EBDD; font: inherit; font-weight: 700; cursor: pointer; }
-.m3d__stage { position: relative; flex: 1; min-height: 0; overflow: hidden; touch-action: none; }
+.m3d__stage { position: relative; flex: 1; min-width: 0; min-height: 0; overflow: hidden; touch-action: none; }
 .m3d__canvas { display: block; width: 100%; height: 100%; touch-action: none; }
 .m3d__tags { position: absolute; inset: 0; pointer-events: none; }
-.m3d__tag { position: absolute; left: 0; top: 0; visibility: hidden; max-width: 46%; padding: 3px 7px; border: 2px solid #E8A33D; border-radius: 6px; background: #F7EBDD; color: #0D2049; font-size: .78rem; font-weight: 700; line-height: 1.2; }
+.m3d__tag { position: absolute; left: 0; top: 0; visibility: hidden; width: max-content; max-width: var(--tag, 46%); padding: 3px 7px; border: 2px solid #E8A33D; border-radius: 6px; background: #F7EBDD; color: #0D2049; font-size: .78rem; font-weight: 700; line-height: 1.2; }
 .m3d__msg { margin: 0; padding: 24px; text-align: center; font-weight: 600; }
 .m3d__panel { padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); background: #0D2049; color: #F7EBDD; }
 .m3d__pull { display: flex; align-items: center; gap: 10px; font-weight: 700; margin-bottom: 8px; }
@@ -775,14 +775,38 @@ a { color: var(--deep); }
 .m3d__btn { min-height: 46px; padding: 6px; border: 0; border-radius: 8px; background: #1B3470; color: #F7EBDD; font: inherit; font-size: .88rem; font-weight: 700; cursor: pointer; }
 .m3d__btn[aria-pressed="true"] { background: #E8A33D; color: #0D2049; }
 .m3d__left { margin: 8px 0; }
-@media (min-width: 760px) { .m3d__btns { grid-template-columns: repeat(6, 1fr); } }
+@media (min-width: 760px) { .m3d__btns { grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); } }
 @media (prefers-color-scheme: dark) {
   .m3d, .m3d__tile, .m3d__still { background: #0A1734; color: #F7EBDD; }
   .m3d__tag { background: #0D2049; color: #F7EBDD; }
 }
 .m3d__titles { min-width: 0; overflow-wrap: anywhere; }
 .m3d__panel { max-height: 45vh; overflow-y: auto; }
-.m3d__stage { min-height: 140px; }
+@media (max-width: 759px) { .m3d__btns:has(> :nth-child(4):last-child) { grid-template-columns: repeat(2, 1fr); } }
+/* Step 15a: names around the model with a line to their part, or numbered dots and a list. */
+.m3d__view { flex: 1; min-height: 140px; display: flex; flex-direction: column; }
+.m3d__lines { position: absolute; inset: 0; width: 100%; height: 100%; }
+.m3d__lines path { fill: none; stroke: #E8A33D; stroke-width: 1.5; }
+.m3d__lines circle { fill: #E8A33D; stroke: #0D2049; stroke-width: 1; }
+.m3d__dot { position: absolute; left: 0; top: 0; visibility: hidden; width: 22px; height: 22px; border: 1.5px solid #0D2049; border-radius: 50%; background: #E8A33D; color: #0D2049; font-size: .75rem; font-weight: 800; line-height: 19px; text-align: center; }
+.m3d__list { flex: none; max-height: 34%; overflow-y: auto; margin: 0; padding: 8px 12px; list-style: none; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 14px; align-content: start; border-top: 2px solid #E8A33D; background: #0D2049; color: #F7EBDD; font-size: .82rem; line-height: 1.3; }
+.m3d__list[hidden] { display: none; }
+.m3d__list li { display: flex; gap: 7px; padding: 2px 0; overflow-wrap: anywhere; }
+.m3d__list li[hidden] { display: none; }
+.m3d__list b { flex: none; min-width: 1.3em; color: #E8A33D; text-align: right; }
+.m3d__list i { visibility: hidden; font-style: normal; } /* keeps its room, so the list never changes height while you turn */
+.m3d__list li.is-off, .m3d__list li.is-off b { color: #8FA0C4; }
+.m3d__list li.is-off i { visibility: visible; }
+.m3d__list:focus-visible { outline: 3px solid #E8A33D; outline-offset: -3px; }
+@media (orientation: landscape) and (max-height: 520px) {
+  .m3d__view { flex-direction: row; }
+  .m3d__list { max-height: none; width: 34%; grid-template-columns: minmax(0, 1fr); border-top: 0; border-left: 2px solid #E8A33D; }
+  .m3d__head { padding: calc(4px + env(safe-area-inset-top)) calc(12px + env(safe-area-inset-right)) 4px calc(12px + env(safe-area-inset-left)); }
+  .m3d__panel { padding: 6px calc(12px + env(safe-area-inset-right)) calc(6px + env(safe-area-inset-bottom)) calc(12px + env(safe-area-inset-left)); }
+  .m3d__view { margin: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left); }
+  .m3d__pull { margin-bottom: 4px; }
+  .m3d__btns { grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); }
+}
 /* Step 15: the 3D Model Request card stands out as a raised card with exploded layers above it (Bravo, 26 Dec). */
 .m3dreq { position: relative; margin: 6px 0 20px; padding-top: 22px; }
 .m3dreq__layers span { position: absolute; top: 0; height: 14px; border-radius: 8px 8px 0 0; }

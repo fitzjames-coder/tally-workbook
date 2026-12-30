@@ -105,7 +105,11 @@ const fits = (one, other) => !boxesTouch(one, other)
 const CROSS = 110
 const MOST_CROSSINGS = 2
 const tangles = (all) => all.reduce((s, a, i) => s + all.slice(0, i).filter(b => crossing(a, b)).length, 0)
-const crossing = (one, other) => (linesCross(one.from, one.a, other.from, other.a) ? CROSS : 0)
+// So does a line running over another name's point: it would look like its own.
+const point = (a) => ({ x: a.x - 1, y: a.y - 1, w: 2, h: 2 })
+const near = (a, b) => Math.hypot(a.x - b.x, a.y - b.y) < 14
+const overPoint = (one, other) => !near(one.a, other.a) && (lineHitsBox(one.from, one.a, point(other.a), 6) || lineHitsBox(other.from, other.a, point(one.a), 6))
+const crossing = (one, other) => (linesCross(one.from, one.a, other.from, other.a) || overPoint(one, other) ? CROSS : 0)
 
 // Do these names, where they are now, still keep every rule?
 export function stillGood(o, boxes) {

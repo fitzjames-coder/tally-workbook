@@ -7,6 +7,8 @@ import { SAMPLE_SOURCE } from './lib/sampleKit'
 import { IconArchive, IconCopy, IconEdit, IconFolder, IconLock, IconPin, IconPlus, IconRestore, IconSort, IconTrash } from './components/Icons'
 import { isWebPhoto, pictureSrc } from './lib/pictures'
 import { rememberedGroups } from './lib/groupMemory'
+import { IdeaList } from './Ideas'
+import { ideaState, isIdea } from './lib/ideaFormat'
 import { isRoadmap, roadmapProgress } from './lib/roadmapFormat'
 
 const TAB_LABEL = { active: 'tabActive', pinned: 'tabPinned', archived: 'tabArchived', roadmap: 'tabRoadmap' }
@@ -289,15 +291,16 @@ function GroupSheet({ kit, names, counts, locked, notice, onSave, onRename, onDe
 }
 const NEW = '\u0000new' // cannot be a group name: names are cleaned text
 
-export default function KitList({ tab, onTab, onOpen, onUpdate }) {
+export default function KitList({ tab, onTab, side, onSide, drawer, onDrawer, onOpen, onUpdate }) {
   const { t } = useLang()
   const { kits: everything, state, saved, busyId, notice, waiting, groupsNo, load, move, regroup, renameGroup, remove } = useKits()
   // Kits and roadmaps share one table; each list shows only its own kind.
-  const kits = useMemo(() => everything.filter(k => !isRoadmap(k)), [everything])
+  const kits = useMemo(() => everything.filter(k => !isRoadmap(k) && !isIdea(k)), [everything])
   const roadmaps = useMemo(() => {
     const all = everything.filter(isRoadmap)
     return [...all.filter(k => k.list !== 'archived'), ...all.filter(k => k.list === 'archived')]
   }, [everything])
+  const ideas = useMemo(() => everything.filter(isIdea), [everything])
   const [askDelete, setAskDelete] = useState(null)
   const [grouping, setGrouping] = useState(null) // the kit whose group is being chosen
   const closeGroup = useCallback(() => setGrouping(null), [])
@@ -390,6 +393,16 @@ export default function KitList({ tab, onTab, onOpen, onUpdate }) {
       {tab === 'roadmap' && state === 'loading' && <p className="hint">{t('loading')}</p>}
       {tab === 'roadmap' && state === 'error' && <div className="card"><p className="card__meta" role="alert">{t('errLoad')}</p><button type="button" className="btn btn--line" style={{ marginTop: 10 }} onClick={() => load()}>{t('retry')}</button></div>}
       {tab === 'roadmap' && state === 'ready' && (
+        <div className="rside">
+          {['maps', 'ideas'].map(s => (
+            <button key={s} type="button" aria-pressed={side === s} className={'rside__btn' + (side === s ? ' is-on' : '')} onClick={() => onSide(s)}>
+              {s === 'maps' ? t('roadSideMaps') : t('roadSideIdeas', { n: ideas.filter(k => ideaState(k) !== 'rejected').length })}
+            </button>
+          ))}
+        </div>
+      )}
+      {tab === 'roadmap' && side === 'ideas' && state === 'ready' && <IdeaList ideas={ideas} drawer={drawer} onDrawer={onDrawer} onOpen={onOpen} />}
+      {tab === 'roadmap' && side !== 'ideas' && state === 'ready' && (
         roadmaps.length === 0
           ? <div className="card"><p className="card__title">{t('roadEmptyTitle')}</p><p className="card__meta">{t('roadEmptyBody')}</p></div>
           : roadmaps.map((k, i) => (

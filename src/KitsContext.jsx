@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
+import { isIdea } from './lib/ideaFormat'
 import { forgetGroup, rememberGroups, renameRememberedGroup } from './lib/groupMemory'
-import { addProgress as sendProgress, clearTicks, deleteKit, insertKit, loadKits, moveKit, queueTick, rememberKits, renameGroupOnKits, replaceKit, setKitContent, setKitGroup, syncWaiting, waitingCount } from './lib/kits'
+import { addProgress as sendProgress, clearTicks, deleteKit, insertKit, loadKits, moveKit, queueTick, rememberKits, renameGroupOnKits, replaceKit, deleteIdea, setIdeaContent, setKitContent, setKitGroup, syncWaiting, waitingCount } from './lib/kits'
 import { storedUserId } from './lib/session'
 import { conventionsRow, isConventions } from './lib/conventions'
 import { isTools, toolsRow } from './lib/tools'
@@ -192,6 +193,12 @@ export function KitsProvider({ children }) {
     return act(kit.id, () => setKitContent(kit.id, content, kit.kit_version, kit.content), (all) => all.map(k => (k.id === kit.id ? { ...k, content } : k)))
   }, [act])
 
+  // An idea's state (Step 16): banked, chewing, promoted or rejected.
+  const setIdeaState = useCallback((idea, status) => {
+    const content = { ...idea.content, status }
+    return act(idea.id, () => setIdeaContent(idea.id, content, idea.kit_version, idea.content.status), (all) => all.map(k => (k.id === idea.id ? { ...k, content } : k)))
+  }, [act])
+
   // Start over (Step 12): the ticks go, the notes stay, and the kit
   // remembers when this run started.
   const startOver = useCallback(async (kit) => {
@@ -205,7 +212,7 @@ export function KitsProvider({ children }) {
 
   const remove = useCallback(async (kit) => {
     if (kit?.content?.kept) { setNotice('errKept'); return false }
-    const ok = await act(kit.id, () => deleteKit(kit.id), (all) => all.filter(k => k.id !== kit.id))
+    const ok = await act(kit.id, () => (isIdea(kit) ? deleteIdea(kit.id, kit.kit_version) : deleteKit(kit.id)), (all) => all.filter(k => k.id !== kit.id))
     setWaiting(waitingCount()) // its waiting ticks and notes went with it
     return ok
   }, [act])
@@ -307,8 +314,8 @@ export function KitsProvider({ children }) {
 
   const value = useMemo(() => ({
     kits, state, saved, busyId, notice, waiting, recount, syncNo, conventions, saveConventions, toolsRow: toolsRowNow, saveTools,
-    groupsNo, load, move, regroup, renameGroup, remove, setKept, startOver, addKit, addProgress, updateKit, toggleTick, noteSaved, lostConnection, clearNotice, flag, hasKit,
-  }), [kits, state, saved, busyId, notice, waiting, recount, syncNo, conventions, saveConventions, toolsRowNow, saveTools, groupsNo, load, move, regroup, renameGroup, remove, setKept, startOver, addKit, addProgress, updateKit, toggleTick, noteSaved, lostConnection, clearNotice, flag, hasKit])
+    groupsNo, load, move, regroup, renameGroup, remove, setKept, setIdeaState, startOver, addKit, addProgress, updateKit, toggleTick, noteSaved, lostConnection, clearNotice, flag, hasKit,
+  }), [kits, state, saved, busyId, notice, waiting, recount, syncNo, conventions, saveConventions, toolsRowNow, saveTools, groupsNo, load, move, regroup, renameGroup, remove, setKept, setIdeaState, startOver, addKit, addProgress, updateKit, toggleTick, noteSaved, lostConnection, clearNotice, flag, hasKit])
 
   return <KitsContext.Provider value={value}>{children}</KitsContext.Provider>
 }

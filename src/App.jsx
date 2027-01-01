@@ -9,6 +9,8 @@ import KitList from './KitList'
 import KitView from './KitView'
 import NewKit from './NewKit'
 import RoadmapView from './RoadmapView'
+import { IdeaView, NewIdea } from './Ideas'
+import { isIdea } from './lib/ideaFormat'
 import { isRoadmap } from './lib/roadmapFormat'
 
 export default function App() {
@@ -20,6 +22,9 @@ export default function App() {
   const [roadUpdate, setRoadUpdate] = useState(false) // open the roadmap with its Update sheet
   const [about, setAbout] = useState(false)  // About lies over whatever is underneath
   const [tab, setTab] = useState('active')
+  const [side, setSide] = useState('maps')   // the Roadmap tab's two sides: maps | ideas (Step 16)
+  const [drawer, setDrawer] = useState(false) // rejected ideas: closed until tapped
+  const ideas = tab === 'roadmap' && side === 'ideas'
   const [askLock, setAskLock] = useState(false)
   const [showNew, setShowNew] = useState(false) // the New kit screen
   const leaveNew = useCallback(() => { clearNotice(); setShowNew(false); window.scrollTo(0, 0) }, [clearNotice])
@@ -27,7 +32,7 @@ export default function App() {
   const doneNew = useCallback((updatedId, kind) => {
     setShowNew(false)
     if (typeof updatedId === 'string') { setFresh(true); setOpenId(updatedId) }
-    else { setTab(kind === 'roadmap' ? 'roadmap' : 'active'); window.scrollTo(0, 0) }
+    else { setTab(kind === 'roadmap' || kind === 'idea' ? 'roadmap' : 'active'); if (kind === 'roadmap') setSide('maps'); window.scrollTo(0, 0) }
   }, [])
 
   // Escape closes the lock check, the same as Cancel.
@@ -51,13 +56,18 @@ export default function App() {
       <>
         {about && <About onBack={() => setAbout(false)} />}
         <div hidden={about}>
-          <NewKit roadmap={tab === 'roadmap'} onAbout={() => setAbout(true)} onBack={leaveNew} onDone={doneNew} />
+          {ideas ? <NewIdea onAbout={() => setAbout(true)} onBack={leaveNew} onDone={doneNew} />
+            : <NewKit roadmap={tab === 'roadmap'} onAbout={() => setAbout(true)} onBack={leaveNew} onDone={doneNew} />}
         </div>
       </>
     )
   }
 
   if (about) return <About onBack={() => setAbout(false)} />
+
+  if (kit && isIdea(kit)) {
+    return <IdeaView key={kit.id} idea={kit} onAbout={() => setAbout(true)} onBack={() => { clearNotice(); setFresh(false); setOpenId(null); window.scrollTo(0, 0) }} />
+  }
 
   if (kit && isRoadmap(kit)) {
     return <RoadmapView key={kit.id} kit={kit} startUpdate={roadUpdate} onUpdateShown={() => setRoadUpdate(false)} onAbout={() => setAbout(true)} onBack={() => { clearNotice(); setFresh(false); setRoadUpdate(false); setOpenId(null); window.scrollTo(0, 0) }} />
@@ -73,10 +83,10 @@ export default function App() {
       <header className="bar">
         <h1 className="bar__title">TALLY Workbook</h1>
         <button type="button" className="bar__icon" onClick={() => setAskLock(true)} aria-label={t('lock')}><IconLock size={20} /></button>
-        <button type="button" className="bar__new" onClick={() => { clearNotice(); setShowNew(true); window.scrollTo(0, 0) }}><IconPlus size={16} /> {tab === 'roadmap' ? t('newRoadmap') : t('newKit')}</button>
+        <button type="button" className="bar__new" onClick={() => { clearNotice(); setShowNew(true); window.scrollTo(0, 0) }}><IconPlus size={16} /> {ideas ? t('newIdea') : tab === 'roadmap' ? t('newRoadmap') : t('newKit')}</button>
       </header>
       <main className="body">
-        <KitList tab={tab} onTab={setTab} onOpen={(k) => { clearNotice(); setFresh(false); setRoadUpdate(false); setOpenId(k.id) }}
+        <KitList tab={tab} onTab={(next) => { setDrawer(false); setTab(next) }} side={side} onSide={(next) => { setDrawer(false); setSide(next) }} drawer={drawer} onDrawer={setDrawer} onOpen={(k) => { clearNotice(); setFresh(false); setRoadUpdate(false); setOpenId(k.id) }}
           onUpdate={(k) => { clearNotice(); setFresh(false); setRoadUpdate(true); setOpenId(k.id) }} />
       </main>
       {askLock && (

@@ -250,11 +250,12 @@ export async function insertKit(row, id = crypto.randomUUID()) {
 // answer was lost); anything else is said plainly.
 export async function replaceKit(id, row, fromVersion) {
   const fields = { title: row.title, kit_version: row.kit_version, source: row.source, language: row.language, content: row.content }
+  // from_status: an idea's state must still be the one read, too.
   // keep_date: a housekeeping change (an earlier sketch deleted) that leaves the "updated" date alone.
   if (!row.keep_date) fields.updated_at = new Date().toISOString()
   try {
     return await write(signal => supabase.from('workbook_kits').update(fields).eq('id', id).eq('kit_version', fromVersion)
-      .select(KIT_COLUMNS).abortSignal(signal).single())
+      .match(row.from_status ? { 'content->>status': row.from_status } : {}).select(KIT_COLUMNS).abortSignal(signal).single())
   } catch (err) {
     if (err?.code !== 'PGRST116') throw err
     const now = await read(signal => supabase.from('workbook_kits').select(KIT_COLUMNS).eq('id', id).abortSignal(signal).maybeSingle())
@@ -321,6 +322,38 @@ export async function setKitContent(id, content, version, before = {}) {
     why.notice = 'errKeepStale'
     throw why
   }
+}
+
+// Step 16: an idea's state. Only over the version and state this phone last
+// saw, so a tap never undoes one made on another device.
+export async function setIdeaContent(id, content, version, before) {
+  try {
+    await write(signal => {
+      const q = supabase.from('workbook_kits').update({ content }).eq('id', id).eq('kit_version', version)
+      return (typeof before === 'string' ? q.eq('content->>status', before) : q.is('content->status', null)).select('id').abortSignal(signal).single()
+    })
+  } catch (err) {
+    if (err?.code !== 'PGRST116') throw err
+    // The first answer may have been lost: then it already stands as asked.
+    const now = await ideaNow(id)
+    if (now && now.kit_version === version && now.content?.status === content.status) return
+    throw ideaTrouble(now)
+  }
+}
+
+const ideaNow = (id) => read(signal => supabase.from('workbook_kits').select('id,kit_version,content').eq('id', id).abortSignal(signal).maybeSingle())
+function ideaTrouble(now) {
+  const why = new Error(now ? 'Idea changed meanwhile' : 'Idea is gone')
+  why.notice = now ? 'errIdeaStale' : 'errIdeaGone'
+  return why
+}
+
+// Erases an idea, but only while it still is the rejected one on this
+// screen: one brought back or updated elsewhere stays.
+export async function deleteIdea(id, version) {
+  await write(signal => supabase.from('workbook_kits').delete().eq('id', id).eq('kit_version', version).eq('content->>status', 'rejected').abortSignal(signal))
+  const now = await ideaNow(id)
+  if (now) throw ideaTrouble(now)
 }
 
 // Start over (Step 12): every tick of the kit goes, here and on the server;

@@ -7,6 +7,7 @@ import { sameGroupAs } from './lib/kits'
 import { compareVersions, updateKit as mergeVersion } from './lib/kitUpdate'
 import { BOT_SOURCE, DRIFT, HEADS_UP, LANGS, LEVELS, MODEL_REQUEST, PROMPT_MARK, formatPrompt, roadmapPrompt } from './lib/aiPrompt'
 import { askBot } from './lib/bot'
+import { isIdea, looksLikeIdea, readIdea } from './lib/ideaFormat'
 import { isRoadmap, looksLikeRoadmap, readRoadmap, rowFromRoadmap, withChanges } from './lib/roadmapFormat'
 import { copyText } from './lib/copy'
 import { MAX_DETAIL, MAX_NAME, MAX_TOOLS, cleanTool, readOff, toolsOf, toolsText, writeOff } from './lib/tools'
@@ -78,7 +79,7 @@ export default function NewKit({ roadmap = false, onBack, onAbout, onDone }) {
   // or an older one, is turned down.
   // A roadmap and a kit are told apart by their format, so a kit and a
   // roadmap may share an id without meeting.
-  const twinOf = (kit) => kits.find(k => typeof k.content?.id === 'string' && k.content.id.toLowerCase() === kit.id && isRoadmap(k) === (kit.format === 'tally-roadmap'))
+  const twinOf = (kit) => kits.find(k => typeof k.content?.id === 'string' && k.content.id.toLowerCase() === kit.id && !isIdea(k) && isRoadmap(k) === (kit.format === 'tally-roadmap'))
 
   // byHand: the text came out of the clipboard, so when it cannot be read
   // it is put into the box, where it can be looked at and replaced.
@@ -99,6 +100,8 @@ export default function NewKit({ roadmap = false, onBack, onAbout, onDone }) {
     sentKind.current = null
     updating.current = null
     carry.current = null
+    // An idea card (Step 16) has its own way in.
+    if (looksLikeIdea(raw) && !readKit(raw).ok && !readRoadmap(raw).ok && readIdea(raw).error !== 'errIdeaNot') { setFound(null); setProblem({ error: 'errIdeaHere' }); return }
     // A roadmap (Step 9) is read by its own reader and filed under Roadmap.
     if (from === 'import' && !notRoadmap && looksLikeRoadmap(raw)) {
       const r = readRoadmap(raw)

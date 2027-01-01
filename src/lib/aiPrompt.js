@@ -26,7 +26,7 @@ const DEPOSIT_STEPS = [
   '- Do not hand me a file to import. Put the kit into my app yourself, with your code workspace and your Supabase tool. I have given standing approval for exactly this: add a new kit, or a newer version of a kit with the same id. Never delete anything, never write the tables workbook_ticks or workbook_notes, never touch any other table, kit or database.',
   '- 1. Save the kit as <id>.kit.json in your workspace. Plain JSON only: double quotes, no comments, no trailing commas.',
   '- 2. Clone https://github.com/fitzjames-coder/tally-workbook (main branch). The repo is private. If the clone works, you already have access: skip the rest of this sentence. Only if it fails with not found or access denied, attach the repository fitzjames-coder/tally-workbook with your GitHub tool (for example add_repo), then clone again. In it run: npm ci, then: npx esbuild tools/deposit.mjs --bundle --platform=node --format=esm --outfile=/tmp/deposit.mjs, then: node /tmp/deposit.mjs <id>.kit.json. It checks the kit with the app\'s own reader and prints ONE SQL statement. If it says NOT DEPOSITED, fix the kit and run it again.',
-  '- 3. If I may already have this kit (same id), first run, with the Supabase tool on project laarwveygjhgdtetputb: select id, kit_version, source, content from workbook_kits where owner_id = \'dccbffe3-139d-44e4-a87d-5ac545c44e5f\' and lower(content->>\'id\') = \'<id>\' and content->>\'format\' is distinct from \'tally-roadmap\'; save the row as JSON and pass it as a second file: node /tmp/deposit.mjs <id>.kit.json row.json. The version must be higher than mine.',
+  '- 3. If I may already have this kit (same id), first run, with the Supabase tool on project laarwveygjhgdtetputb: select id, kit_version, source, content from workbook_kits where owner_id = \'dccbffe3-139d-44e4-a87d-5ac545c44e5f\' and lower(content->>\'id\') = \'<id>\' and coalesce(content->>\'format\', \'tally-kit\') = \'tally-kit\'; save the row as JSON and pass it as a second file: node /tmp/deposit.mjs <id>.kit.json row.json. The version must be higher than mine.',
   '- 4. Run the printed SQL with the Supabase tool on project laarwveygjhgdtetputb, and only that project. Never the Logbook project bxvterjezmupvgwkpnwc.',
   '- 5. It returns the kit\'s id, title and version. No row back means I already have a kit with that id and nothing was written: say so.',
   '- 6. Reply in one line: the kit\'s title and that it is in Workbook. Don\'t repeat the steps.',
@@ -256,3 +256,78 @@ export const MODEL_REQUEST = [
   'MY FILES AND WHAT TO SHOW:',
   '',
 ].join('\n')
+
+// The idea bank (Step 16). One request for ChatGPT and Claude alike: it turns
+// one line into a small idea card. The chew text carries an idea back to a
+// chat, which talks it through and answers with the same idea, newer.
+export const IDEA_MARK = 'TALLY WORKBOOK IDEA REQUEST'
+export const IDEA_CHEW_MARK = 'TALLY WORKBOOK IDEA TO CHEW ON'
+const ideaLang = (lang) => (lang === 'de' ? ['de', 'German (Deutsch)'] : ['en', 'English'])
+const ideaFormat = (lang, version = '1.0') => [
+  'THE IDEA CARD',
+  `{"format":"tally-idea","format_version":1,"id":"short-id","title":"Short name","version":"${version}","language":"${ideaLang(lang)[0]}","source":"<your name, for example ChatGPT or Claude>","status":"banked","what":"What it is, in one or two plain sentences","why":"Why it caught my eye, in my words","question":"The one thing to settle next","details":["Anything else worth keeping"]}`,
+  '',
+  'RULES',
+  '- id: lower case letters, digits and dashes, up to 60 characters, made from the title. It never changes.',
+  '- title: up to 60 characters. what: required. why: only if I said why; otherwise leave it out. details: optional, short points, at most 20; when there are more, merge them so nothing is lost.',
+  '- Only what I said or what we worked out together. Never invent facts, prices or sizes.',
+  `- Write the text in ${ideaLang(lang)[1]}. Valid JSON: straight double quotes, no comments, no trailing commas, no other fields.`,
+]
+const IDEA_HANDOVER = [
+  'HOW TO HAND IT OVER',
+  '- If you are Claude and have both a code workspace and a Supabase tool, save it into my app yourself. I have given standing approval for exactly this: add a new idea, or a newer version of an idea with the same id. Never delete anything, never touch any other row, table or database.',
+  '  1. Save the card as <id>.idea.json. Clone https://github.com/fitzjames-coder/tally-workbook (main branch, private; only if that fails with not found or access denied, attach the repository with your GitHub tool and clone again). In it run: npm ci, then: npx esbuild tools/deposit.mjs --bundle --platform=node --format=esm --outfile=/tmp/deposit.mjs',
+  '  2. With the Supabase tool on project laarwveygjhgdtetputb run: select id, kit_version, source, content from workbook_kits where owner_id = \'dccbffe3-139d-44e4-a87d-5ac545c44e5f\' and lower(content->>\'id\') = \'<id>\' and content->>\'format\' = \'tally-idea\'; If a row comes back, save that row as row.json.',
+  '  3. Run: node /tmp/deposit.mjs <id>.idea.json (add row.json when there was one). It checks the card and prints ONE SQL statement. Run exactly that on the same project, never on project bxvterjezmupvgwkpnwc. No row back means nothing was saved: say so.',
+  '  4. Reply in one line that the idea is in my Workbook.',
+  '- Otherwise reply with the card as plain JSON in ONE code block, so I can copy it with one tap, and nothing else but one short line.',
+]
+export function ideaRequest(lang) {
+  return [
+    IDEA_MARK,
+    '',
+    'I keep an idea bank in my TALLY Workbook app. An idea just came to me and I want it written down before I forget it. Turn it into one small idea card.',
+    '',
+    'HOW WE WORK',
+    '- If my idea is at the end of this message, make the card right away. Ask nothing first, however short it is.',
+    '- If there is no idea yet, answer "Ready. What is the idea?" and wait.',
+    '- Put the open point in "question". If I want to talk more first, I will say so; then make the card when I say "save the idea" (or the same in my language).',
+    '- If I ask for a change after you gave me the card, give the whole card again: same id, version raised by 0.1 (1.0, then 1.1). Another idea gets its own id and starts at 1.0.',
+    '',
+    ...ideaFormat(lang),
+    '',
+    ...IDEA_HANDOVER,
+    '',
+    'MY IDEA:',
+    '',
+  ].join('\n')
+}
+export function ideaChewText(ideaText, version, lang) {
+  const next = String(version).replace(/(\d+)$/, (n) => String(Number(n) + 1))
+  return [
+    IDEA_CHEW_MARK,
+    '',
+    'This is an idea from the idea bank in my TALLY Workbook app. I want to chew on it with you.',
+    '',
+    'HOW WE WORK',
+    '- Talk it through with me: what it could be, what speaks against it, what it would take. Be honest when it is weak. One question at a time, short. Start with its "question".',
+    '- Write no card until I say "save the idea" (or the same in my language).',
+    `- Then give the whole idea card again: the same id, version "${next}", everything still true kept, what we worked out added to "details", and the next open point in "question".`,
+    '',
+    'THE IDEA',
+    ideaText,
+    '',
+    ...ideaFormat(lang, next),
+    '',
+    ...IDEA_HANDOVER,
+    '',
+    'Reply now with your first question.',
+    '',
+  ].join('\n')
+}
+// Promote: the roadmap prompt, with the idea as the project to plan.
+export function ideaRoadmapPrompt(ideaText, lang) {
+  const all = roadmapPrompt(lang).trimEnd().split('\n')
+  const last = all.pop()
+  return [...all, 'THE PROJECT', 'This started as an idea in my idea bank. Plan from it, and don\'t ask me again what it already says:', ideaText, '', last, ''].join('\n')
+}

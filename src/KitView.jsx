@@ -9,6 +9,7 @@ import { IconAsk, IconBack, IconBot, IconCopy, IconFolder, IconLock, IconShare }
 import { copyText } from './lib/copy'
 import { AskSheet, BotSheet, ExportSheet, ShareSheet } from './CopySheets'
 import { listenForAppend } from './lib/noteAppend'
+import { FileButtons, FilesBox } from './Files'
 import ModelTile from './ModelTile'
 import Picture from './Picture'
 import Listen, { useStopOnLeave } from './Listen'
@@ -313,6 +314,7 @@ function Phase({ kit, phase, slot, number, count, off, onAsk, onBot }) {
         {phase.intro && <p className="phase__intro"><Rich text={phase.intro} /></p>}
         {phase.picture && <Picture kit={kit} name={phase.picture} />}
         {phase.model && <ModelTile kit={kit} name={phase.model} />}
+        <FileButtons content={kit.content} refs={phase.files} />
         {order.map(item => {
           if (item.gone) return <GoneLine key={'gone-' + item.gone.key} line={item.gone} ticked={ticked} />
           const step = stepByKey.get(item.live)
@@ -333,6 +335,7 @@ function Phase({ kit, phase, slot, number, count, off, onAsk, onBot }) {
               {boxes.map((box, i) => <CmdBox key={i} box={box} />)}
               {step.picture && <Picture kit={kit} name={step.picture} />}
               {step.model && <ModelTile kit={kit} name={step.model} />}
+              <FileButtons content={kit.content} refs={step.files} />
             </div>
           )
         })}
@@ -524,6 +527,7 @@ export default function KitView({ kit, onBack, onAbout, fromUpdate = false }) {
         <UpdateBand kit={kit} />
         <KeepBar kit={kit} />
         <KitHead kit={kit} />
+        <FilesBox content={kit.content} />
         {phasesInOrder(kit.content, phases).map(item => {
           if (item.gone) return <GonePhase key={'gone-' + item.gone.key} kit={kit} gone={item.gone} />
           const i = slotOf.get(item.live)

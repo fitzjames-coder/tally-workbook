@@ -1,5 +1,6 @@
 import ModelTile from './ModelTile'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { FileButtons, FilesBox } from './Files'
+import { Fragment, useCallback, useEffect, useRef, useState } from 'react'
 import { useKits } from './KitsContext'
 import { useLang } from './lib/i18n'
 import { partsOf } from './lib/kitShape'
@@ -52,7 +53,7 @@ function UpdateSheet({ kit, onClose }) {
     return Object.prototype.hasOwnProperty.call(n, key) ? n[key] : ''
   })
   const getText = useCallback(() => text, [text])
-  const locked = saved || busyId !== null || busy || !!kit.content.sketches_left_out || !!kit.content.models_left_out
+  const locked = saved || busyId !== null || busy || !!kit.content.sketches_left_out || !!kit.content.models_left_out || !!kit.content.pictures_left_out
 
   function take(raw) {
     setFound(null)
@@ -108,7 +109,7 @@ function UpdateSheet({ kit, onClose }) {
   return (
     <Sheet id="rupdate-title" title={t('roadUpdateTitle')} body={t('roadUpdateBody')} onClose={onClose} hold={busy}>
       <p className="rsheet__step">{t('roadUpdateStep1')}</p>
-      {kit.content.sketches_left_out || kit.content.models_left_out
+      {kit.content.sketches_left_out || kit.content.models_left_out || kit.content.pictures_left_out
         ? <p className="note note--red" role="alert">{t(kit.content.sketches_left_out ? 'roadSketchesOffline' : 'm3dUpdateOffline')}</p>
         : <>
           <pre className="copybox copybox--short">{text}</pre>
@@ -259,6 +260,7 @@ export default function RoadmapView({ kit, onBack, onAbout, startUpdate = false,
           <p className="rhead__meta">{[rm.source && t('fromSource', { source: rm.source }), rm.origin].filter(Boolean).join(' · ')}</p>
           <p className="rhead__count">{t('roadCount', { a: p.featuresDone, b: p.features, c: p.buildsDone, d: p.builds })}</p>
         </section>
+        <FilesBox content={rm} road />
         {rm.sketches_left_out && <p className="note" role="status">{t('roadSketchesLeftOut')}</p>}
         <Sketches list={rm.sketches} label={t('sketchesRoadmap')} />
         <EarlierSketches kit={kit} place="" orphans />
@@ -285,13 +287,17 @@ export default function RoadmapView({ kit, onBack, onAbout, startUpdate = false,
               </label>
               <div className="rsks--feat"><Sketches list={f.sketches} label={t('sketchesFeature', { n: label })} /><EarlierSketches kit={kit} place={f.key} /></div>
               {f.model && <ModelTile kit={kit} name={f.model} />}
+              <FileButtons content={rm} refs={f.files} />
               {builds.map(b => (
-                <label key={b.key} className={'rbuild' + (b.only_if ? ' rbuild--opt' : '')}>
+                <Fragment key={b.key}>
+                <label className={'rbuild' + (b.only_if ? ' rbuild--opt' : '')}>
                   <input type="checkbox" className="rbox" checked={ticked.has(b.key)} onChange={() => toggleTick(kit.id, b.key)}
                     aria-label={b.key + ' ' + b.title} />
                   <span className="rbuild__key">{b.key}</span>
                   <span className="rbuild__title">{b.only_if ? t('roadOnlyIf', { title: b.title }) : b.title}</span>
                 </label>
+                <FileButtons content={rm} refs={b.files} />
+                </Fragment>
               ))}
               <div className="rnotes">
                 <PhaseNotes kit={kit} phase={f} slot={'r' + slot} off={saved} label={t('roadNotesFor', { n: label })} />

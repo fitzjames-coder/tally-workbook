@@ -38,6 +38,7 @@ When this format changes, change that prompt with it.
 | `stop` | no | A stop rule that holds for the whole kit (red band). |
 | `phases` | yes | The big steps, in order. At least one. |
 | `pictures` | no | Pictures by name, see below. |
+| `files` | no | Files to download, see below. |
 | `links` | no | Sources: a list of `{ "label", "url" }`. Web addresses only. |
 
 ## A big step (`phases[]`)
@@ -52,6 +53,7 @@ When this format changes, change that prompt with it.
 | `only_if` | no | Makes the whole big step conditional, for example `"Step 3 fails"`. It can be ticked but does not count toward progress. |
 | `intro` | no | One opening paragraph. |
 | `picture` | no | The name of one picture from `pictures`. |
+| `file` | no | The key of one of the kit's `files`, or a list of keys. Shown as buttons. |
 | `steps` | yes* | The lettered lines, see below. |
 | `table` | no | One small table: `{ "head": [..], "rows": [[..], ..] }`. Every row is as wide as the head. On a phone each row is shown as a block: the first cell is its title, the other cells follow with their headings. |
 | `checkpoint` | no | `{ "key", "text", "items" }`. One tick. `items` is an optional list of conditions that must all hold. |
@@ -151,6 +153,30 @@ kits are too large for the phone's own storage, the offline copy leaves
 models out with the pictures and says so. The 3D Model Request card on New
 kit asks a chat that runs code to make one from STL, 3MF, STEP or OBJ files.
 `docs/examples/loose-buttons-3d.kit.json` is the sample.
+
+## Files to download
+
+Step 17 (sketch approved 2 Jan 2027). A kit or a roadmap never holds a print or
+laser file itself. `files` is a list of rows that open the page each file is
+on, usually a private files page on claude.ai with a Save button per file:
+
+```json
+{"key":"lid","title":"Case lid","file":"case-lid.3mf","size":"294 KB","url":"https://claude.ai/artifact/...#lid","image":"data:image/jpeg;base64,...","note":"Print it face down"}
+```
+
+- `title` (or `file`) and an https `url` are required; a row without them turns
+  the kit down and says which one. `key` is made from its place when missing:
+  up to 40 characters, unique among the files. At most 40 files.
+- `image` is a small picture of the part, at most 80,000 characters; a kit may
+  name one of its `pictures` in `picture` instead.
+- The badge is the file name's ending: amber for 3MF, STL, STEP, OBJ and GCODE,
+  deep blue for SVG, DXF and XCS, navy for the rest.
+- A big step, a line, a roadmap feature or a build shows a file as a button by
+  naming its key (or its exact file name) in `file`. A key the kit doesn't hold shows nothing.
+- A newer version that leaves `image` out keeps the picture if it is the same file (same name, or same title and key). The
+  text a roadmap sends to a conversation leaves the pictures out.
+- The page needs a connection, and its own sign-in. Share sends the rows, not
+  the files.
 
 ## Limits and rules
 

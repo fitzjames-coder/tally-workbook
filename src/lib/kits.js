@@ -1,3 +1,4 @@
+import { withoutImages } from './files'
 import { supabase } from './supabaseClient'
 import { clearOff } from './tools'
 import { storedUserId } from './session'
@@ -46,7 +47,10 @@ const withoutSketches = (k) => {
 const withoutModels = (k) => (k.content && typeof k.content === 'object' && k.content.models
   ? { ...k, content: { ...k.content, models: undefined, models_left_out: true } } : k) // Step 15: models are large too
 // First try leaving out pictures and sketches only; models go only if that is not enough.
-const withoutPictures = (kits, models = true) => kits.map(k1 => {
+const withoutPictures = (kits, models = true) => kits.map(k2 => {
+  // Step 17: the small pictures on file rows go too; the rows and links stay.
+  const k1 = Array.isArray(k2.content?.files) && k2.content.files.some(f => f?.image)
+    ? { ...k2, content: { ...k2.content, files: withoutImages(k2.content.files), pictures_left_out: true } } : k2
   const k0 = models ? withoutModels(k1) : k1
   const k = k0.content && typeof k0.content === 'object' && k0.content.format === 'tally-roadmap' ? withoutSketches(k0) : k0
   const pics = k.content && typeof k.content === 'object' ? k.content.pictures : null

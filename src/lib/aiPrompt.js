@@ -33,6 +33,24 @@ const DEPOSIT_STEPS = [
   '- If you have no Supabase tool or no code workspace, say so in one line and give me the kit as a downloadable file named <id>.kit.json instead, so I can import it.',
 ]
 
+// Files to download (Step 17): the app only links to them, so each one needs
+// a page of its own. The same rule goes into the kit and the roadmap prompt.
+const fileRules = (what, canPublish) => [
+  `- If I need a file to do this (a 3D print file, a laser file, a PDF or the like), the ${what} can't hold the file itself. It shows a row with a picture of the part that opens the page the file is on. List each one in "files": {"key", "title", "file", "size", "url", "image", "note"}.`,
+  '- "key": a short name such as "lid", unique among the files: letters a to z, digits, dot, dash or underscore, no spaces and no umlauts, at most 40 characters. "title": plain words, such as "Case lid". "file": the exact file name with its ending (.3mf, .stl, .svg, .dxf, .pdf). "size": such as "294 KB". "url": the https address that opens the page with that file.',
+  '- "image": a small picture of the part as a "data:image/jpeg;base64,..." address, about 200 pixels square and under 15 KB. Leave it out rather than send a picture of something else. "note" (optional): what I should know to find or use the file.',
+  ...(canPublish !== false ? ['- If you are Claude and can publish artifacts: put the files on a files page before you write this. That is one artifact for the project, private to me, with the files themselves in it, and for each part its picture, its name and a Save button that uses the downloads capability. If the project already has such a page, add to it. Give each part an id, and use <page address>#<id> as its "url".'] : []),
+  ...(canPublish !== true ? ['- If you can\'t publish such a page (ChatGPT, for example): use the address of this chat if you know it, and say in "note" where in the chat the file is. If you have no working address, leave the file out of "files" and tell me so. Never make an address up.'] : ['- Never make an address up. If a file has no page, leave it out of "files" and tell me so.']),
+]
+
+// The same, short, for the roadmap text that goes back to a conversation.
+export const updateFileRules = (has) => [
+  has
+    ? 'FILES: keep "files" and every "file" or "files" name as they are unless they changed in this conversation. Their pictures are left out here and stay in my app; send "image" only for a new or changed file.'
+    : 'FILES: if this conversation made files I have to download (3D print, laser, PDF), you may add them as "files".',
+  'A new file is {"key", "title", "file", "size", "url", "image", "note"}: "url" is the https address of the page it is on (Claude: put it on the project\'s files page first, a private artifact with a Save button per file, and point to the part with #id), "image" a small data:image/jpeg;base64 picture under 15 KB. The feature or build that needs it names its key in "file". Never make an address up.',
+]
+
 const LEVEL_RULES = {
   simple: 'SIMPLE: the shortest kit that still gets the job done. Few big steps, one short line per action, a dark box only where something must be typed or clicked exactly. No table, no pictures, no "only if" lines unless the task really branches. A checkpoint only on the big steps where a mistake would be costly.',
   concise: 'CONCISE: the middle level. Every action as its own line, exact values, menu paths and file names in dark boxes, one checkpoint per big step. A watch-out band where people commonly go wrong. A real photo or a drawing only when what something looks like is hard to put in words.',
@@ -145,6 +163,7 @@ export function formatPrompt(level, lang = null, forBot = false, forDeposit = fa
     'PICTURES',
     ...pictures,
     '',
+    ...(forBot ? [] : ['FILES I HAVE TO DOWNLOAD', ...fileRules('kit', forDeposit ? true : undefined), '- A line or a big step that needs the file names its key in "file": "lid", or a list of keys. It then shows as a button right there.', '']),
     'RULES',
     '- How many checkpoints, warnings and pictures to use follows the detail level above.',
     '- Never invent menu names, values or file names. If you are not sure, say so in the line or in "notes".',
@@ -213,6 +232,8 @@ export function roadmapPrompt(lang) {
     '- Titles: short, plain words, at most 200 characters.',
     '- "only_if": "wanted" marks a feature or build that is optional.',
     '- sketches (optional): the layout sketches we drew in this conversation, so they stay with the roadmap. "sketches" on the roadmap for the whole layout, "sketches" on a feature for that feature: [{"title":"Home screen","html":"<!DOCTYPE html>..."}]. Each html is a complete page on its own: inline CSS with fixed colours, any images as data: addresses, nothing loaded from the web. At most 6 per place, the whole file under 1 MB.',
+    ...fileRules('roadmap').map((x, i) => (i === 0 ? x.replace('- If I need', '- files (optional): if I need') : x)),
+    '- A feature or a build that needs the file names its key in "file": "lid", or a list of keys.',
     '- No other fields, no comments in the JSON.',
     '',
     'UPDATES',

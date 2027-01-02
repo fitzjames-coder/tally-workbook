@@ -1,3 +1,4 @@
+import { filesNamed } from './files'
 import { countedKeys, listOf, partsOf, progressOf } from './kitShape'
 
 // A kit as plain text, for pasting into a conversation: Export (every tick
@@ -24,12 +25,14 @@ export function phaseHead(phase, number, count, t, ticked) {
 
 // full: everything the big step says (Ask Claude); otherwise only the
 // tickable lines and the notes (Export).
-function phaseBody(phase, number, t, ticked, note, full) {
+function phaseBody(phase, number, t, ticked, note, full, content = null) {
   const lines = []
+  const fileLines = (refs, pad) => { for (const f of filesNamed(content, refs)) lines.push(pad + t('fileWord') + ': ' + f.title + (f.file && f.file !== f.title ? ' (' + f.file + ')' : '') + ' ' + f.url) }
   if (full) {
     if (phase.input) lines.push(t('input') + ': ' + phase.input)
     if (phase.output) lines.push(t('output') + ': ' + phase.output)
     if (phase.intro) lines.push(indent(phase.intro, ''))
+    fileLines(phase.files, '')
   }
   for (const step of partsOf(phase.steps)) {
     const cond = step.only_if ? '(' + t('onlyIf', { what: step.only_if }) + ') ' : ''
@@ -39,6 +42,7 @@ function phaseBody(phase, number, t, ticked, note, full) {
     for (const box of boxes) {
       if (box && box.text) lines.push('    ' + (box.label ? box.label + ': ' : '') + indent(box.text, '      '))
     }
+    fileLines(step.files, '    ')
   }
   if (full && phase.table) {
     const head = listOf(phase.table.head)
@@ -103,7 +107,7 @@ export function botContext(kit, slot, numbers, count, t, noteOf) {
   if (needs.length) out.push(t('youNeed') + ': ' + needs.join(', '))
   if (phase) {
     out.push('', phaseHead(phase, numbers[slot], count, t, ticked))
-    out.push(...phaseBody(phase, numbers[slot], t, ticked, noteOf(phase), true))
+    out.push(...phaseBody(phase, numbers[slot], t, ticked, noteOf(phase), true, kit.content))
   }
   return out.join('\n')
 }
@@ -115,7 +119,7 @@ export function askText(kit, slot, numbers, count, t, noteOf) {
   const out = [t('askHead'), ...headLines(kit, t, true), '', t('askRule'), '']
   if (phase) {
     out.push(phaseHead(phase, numbers[slot], count, t, ticked))
-    out.push(...phaseBody(phase, numbers[slot], t, ticked, noteOf(phase), true))
+    out.push(...phaseBody(phase, numbers[slot], t, ticked, noteOf(phase), true, kit.content))
   }
   out.push('', t('askQuestion') + ':', '')
   return out.join('\n')

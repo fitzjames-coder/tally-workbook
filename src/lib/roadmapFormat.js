@@ -1,5 +1,7 @@
 import { parseBlock, MAX_KIT_CHARS } from './kitFormat'
 import { partsOf } from './kitShape'
+import { keepImages, readFileRefs, readFiles, withoutImages } from './files'
+import { updateFileRules } from './aiPrompt'
 import { readModels } from './models'
 
 // Roadmaps (Step 9, 17 Dec 2026): a project's big features in build order,
@@ -89,12 +91,16 @@ export function readRoadmap(raw) {
       const fSketches = readSketches(f.sketches, feature.key, sketchCount)
       if (fSketches) feature.sketches = fSketches
       if (isKey(short(f.model))) feature.model = short(f.model) // Step 15: a 3D model, by name
+      const fFiles = readFileRefs([].concat(f.file ?? [], f.files ?? [])) // Step 17: files of the roadmap, by key
+      if (fFiles) feature.files = fFiles
       feature.builds = (Array.isArray(f.builds) ? f.builds : []).map((b, j) => {
         if (!isObject(b)) fail('errRoadmapBuild', { n: i + 1, m: j + 1 })
         const build = { key: short(b.key) || (j < 26 ? feature.key + String.fromCharCode(97 + j) : feature.key + '.' + (j + 1)), title: cut(text(b.title), TITLE_MAX) }
         useKey(build.key)
         if (!build.title) fail('errRoadmapBuild', { n: i + 1, m: j + 1 })
         if (b.only_if) build.only_if = text(b.only_if) || 'wanted'
+        const bFiles = readFileRefs([].concat(b.file ?? [], b.files ?? []))
+        if (bFiles) build.files = bFiles
         return build
       })
       return feature
@@ -103,6 +109,9 @@ export function readRoadmap(raw) {
     const m = readModels(data.models)
     if (m.error) fail(m.error, m.vars)
     if (Object.keys(m.models).length) rm.models = m.models
+    const fl = readFiles(data.files)
+    if (fl.error) fail(fl.error, fl.vars)
+    if (fl.files) rm.files = fl.files
     // A feature is ticked as f + its key, so no build may use that key.
     for (const f of rm.features) if (keys.has(featureTick(f.key))) fail('errKitDupKey', { key: featureTick(f.key) })
     const p = roadmapProgress({ content: rm, ticks: [] })
@@ -171,6 +180,7 @@ export function withChanges(newRm, oldRm) {
   // Models never go to the conversation (they are large), so an update
   // without models keeps the roadmap's own.
   if (oldRm?.models && typeof oldRm.models === 'object') next.models = { ...oldRm.models, ...(next.models || {}) }
+  if (next.files) next.files = keepImages(next.files, oldRm?.files)
   return carrySketches(next, oldRm)
 }
 
@@ -243,6 +253,8 @@ export function roadmapUpdateText(row, noteOf) {
   delete plain.sketches_left_out
   delete plain.sketch_history
   delete plain.models_left_out
+  delete plain.pictures_left_out
+  if (Array.isArray(plain.files)) plain.files = withoutImages(plain.files)
   delete plain.models // large, and they stay in the app; features keep their "model" names
   const lines = statusLines(rm, ticked, notes, noteOf)
   return [
@@ -255,6 +267,8 @@ export function roadmapUpdateText(row, noteOf) {
     `- The updated roadmap as plain JSON text in one code block, or as a downloadable file named ${rm.id}.roadmap.json. Same id, version raised by 0.1, every key I already have kept, new features or builds given new keys, removed ones left out. Then say in one line what changed.`,
     '',
     'SKETCHES: keep every sketch as it is unless it changed in this conversation; a changed sketch gets its whole new html. A new layout sketch goes in "sketches" on the roadmap or on its feature.',
+    '',
+    ...updateFileRules(Array.isArray(rm.files) && rm.files.length > 0),
     ...(rm.models ? ['', '3D MODELS: they are left out here and stay in my app. Keep every feature\'s "model" name as it is, and leave "models" out of your reply unless a model changed in this conversation.'] : []),
     '',
     'WHERE I AM',

@@ -859,3 +859,25 @@ a { color: var(--deep); }
 .ireq .note--green, .iview ~ .note--green { background: #3F6B4B; color: #fff; }
 .iacts .btn--red { background: #B23A3A; color: #fff; }
 .iview__top:focus { outline: none; }
+
+/* Step 17: files to download, as rows and as buttons at a step. */
+.files { margin: 0 0 14px; border: 1px solid var(--peri); border-radius: 10px; overflow: hidden; background: #fff; }
+.files__head { margin: 0; padding: 8px 14px; background: var(--cream); color: var(--navy); font-size: 0.92rem; font-weight: 700; }
+.frow { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-top: 1px solid #dfe4ef; color: var(--dark); text-decoration: none; }
+.frow__pic { flex: none; width: 60px; height: 60px; border: 1px solid var(--peri); border-radius: 8px; object-fit: cover; background: #fff; }
+.frow__pic--none { display: flex; align-items: center; justify-content: center; background: #e9edf5; color: var(--navy); }
+.frow__main { flex: 1; min-width: 0; }
+.frow__head { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; }
+.frow__title { min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
+.frow__file { display: block; margin: 2px 0 0; font-size: 0.8rem; color: var(--navy); overflow-wrap: anywhere; }
+.fbadge { flex: none; border-radius: 6px; padding: 1px 7px; font-size: 0.76rem; font-weight: 700; background: var(--navy); color: var(--cream); }
+.fbadge--print { background: var(--amber); color: var(--dark); }
+.fbadge--laser { background: var(--deep); color: var(--cream); }
+.farrow { flex: none; color: var(--navy); }
+.fbtns { display: grid; gap: 8px; margin: 8px 0 4px; }
+.fbtn { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 8px 12px; border: 1px solid var(--peri); border-radius: 8px; background: var(--cream); color: var(--dark); font-weight: 600; text-decoration: none; }
+.fbtn__title { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.rfeat > .fbtns { margin: 8px 14px 10px; }
+.frow:focus-visible, .fbtn:focus-visible { outline: 3px solid var(--amber); outline-offset: -3px; }
+.rbuild:has(+ .fbtns) { border-bottom: 0; }
+.rbuild + .fbtns { margin: 0; padding: 2px 14px 10px; border-bottom: 1px solid #e3e1da; }

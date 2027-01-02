@@ -81,6 +81,7 @@ export function ShareSheet({ kit, onClose }) {
   return (
     <Sheet id="share-title" title={t('shareTitle')} body={t('shareBody')} onClose={onClose}>
       <p className="sheet__body">{counts.ticks || counts.notes ? t('shareCarries', counts) : t('shareCarriesBare')}</p>
+      {Array.isArray(kit.content?.files) && kit.content.files.length > 0 && <p className="sheet__body">{t('shareFilesNote')}</p>}
       <p className="sharefile"><span>{t('shareFile')}</span> <b>{name}</b></p>
       {problem && <p className="band band--red copied" role="alert">{t(problem === 'tooBig' ? 'shareTooBig' : 'shareNoPictures')}</p>}
       {state === 'shared' && <p className="band band--green copied" role="status">{t('shareDone')}</p>}

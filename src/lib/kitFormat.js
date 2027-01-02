@@ -1,5 +1,6 @@
 import { groupName, progressOf } from './kitShape'
 import { DATA_IMAGE, SVG_START } from './pictures'
+import { isWebAddress, readFileRefs, readFiles } from './files'
 import { readModels } from './models'
 import { SAMPLE_SOURCE } from './sampleKit'
 
@@ -142,6 +143,8 @@ function readStep(s, n, lines) {
   if (boxes.length) step.boxes = boxes
   if (isKey(short(s.picture))) step.picture = short(s.picture)
   if (isKey(short(s.model))) step.model = short(s.model) // Step 15: a 3D model, by name
+  const files = readFileRefs([].concat(s.file ?? [], s.files ?? [])) // Step 17: files of the kit, by key
+  if (files) step.files = files
   return step
 }
 
@@ -169,6 +172,8 @@ function readPhase(p, n, phases, lines) {
   }
   if (isKey(short(p.picture))) phase.picture = short(p.picture)
   if (isKey(short(p.model))) phase.model = short(p.model)
+  const files = readFileRefs([].concat(p.file ?? [], p.files ?? []))
+  if (files) phase.files = files
   phase.steps = (Array.isArray(p.steps) ? p.steps : []).map(s => readStep(s, n, lines))
   if (p.table != null) phase.table = readTable(p.table, n)
   if (p.checkpoint != null) {
@@ -189,16 +194,6 @@ function readPhase(p, n, phases, lines) {
 }
 
 // Pictures ride inside the kit file and are kept in the kit's own row (P5).
-// An https address a browser can open: no user name or password, a real
-// host name with a dot, nothing the address reader refuses.
-function isWebAddress(v) {
-  if (typeof v !== 'string' || v.length > 2000 || !/^https:\/\/[^\s]+$/i.test(v)) return false
-  try {
-    const u = new URL(v)
-    return u.protocol === 'https:' && !u.username && !u.password && /^[a-z0-9.-]+\.[a-z0-9-]{2,}$/i.test(u.hostname)
-  } catch { return false }
-}
-
 function readPictures(v) {
   const pictures = []
   if (!isObject(v)) return {}
@@ -296,6 +291,10 @@ export function readKit(raw) {
     const m = readModels(data.models)
     if (m.error) fail(m.error, m.vars)
     if (Object.keys(m.models).length) kit.models = m.models
+    // Step 17: files to download, each a row that opens the page it is on.
+    const fl = readFiles(data.files, kit.pictures)
+    if (fl.error) fail(fl.error, fl.vars)
+    if (fl.files) kit.files = fl.files
     const links = readLinks(data.links)
     if (links.length) kit.links = links
 

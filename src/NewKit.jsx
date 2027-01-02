@@ -173,7 +173,7 @@ export default function NewKit({ roadmap = false, onBack, onAbout, onDone }) {
       const turnedDown = twin ? versionProblem(found.kit, twin) : null
       if (turnedDown) { setFound(null); setProblem(turnedDown); return }
       if (twin?.content?.sketches_left_out) { setFound(null); setProblem({ error: 'roadSketchesOffline' }); return }
-      if (twin?.content?.models_left_out) { setFound(null); setProblem({ error: 'm3dUpdateOffline' }); return }
+      if (twin?.content?.models_left_out || twin?.content?.pictures_left_out) { setFound(null); setProblem({ error: 'm3dUpdateOffline' }); return }
       const row = rowFromRoadmap(twin ? withChanges(found.kit, twin.content) : found.kit)
       if (JSON.stringify(row.content).length > MAX_KIT_CHARS) { setFound(null); setProblem({ error: 'errRoadTooBig' }); return }
       if (twin) {

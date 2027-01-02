@@ -1,3 +1,4 @@
+import { keepImages } from './files'
 import { partsOf, listOf } from './kitShape'
 
 // A newer version of a kit you already have (brief L7, Step 4e). The new
@@ -160,6 +161,8 @@ export function updateKit(oldContent, kit, at = new Date().toISOString()) {
   // version without models keeps the kit's own.
   // A newer version that sends only changed models keeps the others by name.
   if (oldContent?.models && typeof oldContent.models === 'object') content.models = { ...oldContent.models, ...(content.models || {}) }
+  // Step 17: a file keeps its picture when the newer version sends none.
+  if (content.files) content.files = keepImages(content.files, oldContent?.files)
   if (removed.length) content.removed = removed
   if (removedPhases.length) content.removed_phases = removedPhases
   return { content, counts: { removed: newlyRemoved, added: added.length, changed: changed.length + back.length } }
